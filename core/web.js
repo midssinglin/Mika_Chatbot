@@ -23,7 +23,7 @@ async function readJson(req, limit = 30e6) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new UserError('格式錯誤'); }
 }
 
-export function createWeb({ db, config, agent, files, recall, scheduler, reminders, phones, voice, studio, scene, character, control, vault, lock, rootDir, dataDir, from }) {
+export function createWeb({ db, config, agent, files, recall, scheduler, reminders, phones, voice, studio, scene, cares, character, control, vault, lock, rootDir, dataDir, from }) {
   const webDir = path.join(rootDir, 'web');
   const publicMsg = (m) => ({ id: m.id, role: m.role, text: m.text, via: m.via, by: m.by, failed: m.failed, sources: m.sources, files: m.files, scene: m.scene, images: m.images?.map((i) => `data:${i.type};base64,${i.data}`), calls: m.calls?.map((c) => ({ id: c.id, name: c.name, args: c.args })), results: m.results?.map((r) => ({ id: r.id, error: r.error ? clip(r.content, 200) : undefined })) });
 
@@ -82,6 +82,8 @@ export function createWeb({ db, config, agent, files, recall, scheduler, reminde
     'POST /api/files/delete': async (b) => { files.remove(+b.id); return { ok: true }; },
     'POST /api/thread/delete': async (b) => { agent.stop(+b.id); recall.drop(+b.id); db.run('DELETE FROM threads WHERE id=?', +b.id); return { ok: true }; },
     'POST /api/chat/stop': async (b) => { agent.stop(+b.id); return { ok: true }; },
+    'GET /api/cares': async () => cares.list(),
+    'POST /api/cares/delete': async (b) => ({ ok: !!cares.remove(b.id) }),
     'GET /api/memories': async () => db.all('SELECT * FROM memories ORDER BY id DESC'),
     'POST /api/memories': async (b) => { if (!b.text?.trim()) throw new UserError('請寫下要記住的事'); db.run('INSERT INTO memories(text,private,created) VALUES(?,?,?)', b.text.trim(), b.private ? 1 : 0, now()); return { ok: true }; },
     'POST /api/memories/delete': async (b) => { db.run('DELETE FROM memories WHERE id=?', b.id); return { ok: true }; },

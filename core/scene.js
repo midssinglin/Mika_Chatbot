@@ -58,11 +58,10 @@ export function createScene({ db, config, home = os.homedir(), random = Math.ran
     }
     save(s); const bond = !('bond' in s.m) ? '是夥伴' : s.m.bond >= 70 ? '是老搭檔，默契很好' : s.m.bond >= 35 ? '已經很熟' : '還在互相認識';
     const prompt = busy ? '主人在談正事：用清楚可靠的語氣，不演。' : `沉浸對話進行中。你現在的心情：${state}（${now_.act}）。${r.why.length ? `原因：${r.why.slice(0, 2).join('、')}。` : ''}你和主人${bond}。
-- 用第一人稱自然地聊，2 到 5 句，可以有一小段動作或場景（放在括號裡，最多一次），最後留一個讓主人好接的話頭。
 - 心情用語氣表現，不要報數值，也不要說「我現在的狀態是」。${pic ? `\n- 這則回覆會附上一張你「${pic.cat}」的圖，內容可以自然呼應，但不要描述圖裡的細節，你看不到圖。` : ''}
 - 你們是夥伴和朋友，不演戀愛或性方面的互動。不要讓主人因為要離開、去忙或去找別人而內疚。
 - 主人要查資料或辦事時照常使用工具，事實不可以為了劇情亂編。`;
-    return { state, moved, meters: meters(s), pic, by, prompt };
+    return { state, moved, meters: meters(s), pic, by, prompt, busy };
   }
   function clean(list) {
     if (!Array.isArray(list) || list.length > 60) throw new UserError('分類太多了，最多 60 個'); const seen = new Set();
@@ -70,9 +69,9 @@ export function createScene({ db, config, home = os.homedir(), random = Math.ran
   }
   return {
     hear, get, dir, clean,
-    status() { const s = current(), M = mood(); return { on: !!cfg().on, dir: dir(), custom: !!cfg().dir, exists: fs.existsSync(dir()), phone: cfg().phone, pace: cfg().pace, mood: M, changed: !!cfg().mood, state: stateOf(s.m, M).name, meters: meters(s), names: Object.fromEntries(M.attrs.map((a) => [a.key, a.name])), states: M.states.map((x) => x.name), cats: cats().map((c) => ({ ...c, n: pics(c.name).length })) }; },
+    status() { const s = current(), M = mood(); return { on: !!cfg().on, dir: dir(), custom: !!cfg().dir, exists: fs.existsSync(dir()), phone: cfg().phone, pace: cfg().pace, length: cfg().length, mood: M, changed: !!cfg().mood, state: stateOf(s.m, M).name, meters: meters(s), names: Object.fromEntries(M.attrs.map((a) => [a.key, a.name])), states: M.states.map((x) => x.name), cats: cats().map((c) => ({ ...c, n: pics(c.name).length })) }; },
     set(b) {
-      const p = {}; if ('on' in b) p.on = !!b.on; if ('phone' in b) p.phone = !!b.phone; if (Object.hasOwn(PACE, b.pace || '')) p.pace = b.pace; if ('dir' in b) { const d = String(b.dir || '').trim(); if (d && !path.isAbsolute(d)) throw new UserError('資料夾請填完整位置，例如 D:\\圖片\\Mika'); p.dir = d; }
+      const p = {}; if ('on' in b) p.on = !!b.on; if ('phone' in b) p.phone = !!b.phone; if (Object.hasOwn(PACE, b.pace || '')) p.pace = b.pace; if (['short', 'auto', 'long'].includes(b.length)) p.length = b.length; if ('dir' in b) { const d = String(b.dir || '').trim(); if (d && !path.isAbsolute(d)) throw new UserError('資料夾請填完整位置，例如 D:\\圖片\\Mika'); p.dir = d; }
       if ('mood' in b) {
         const was = mood(), M = b.mood ? cleanMood(b.mood, unfit) : null, next = M || DEFAULT, name = new Map(was.states.map((x) => [x.name, next.states.find((y) => y.id === x.id)?.name]));
         // 狀態改名時，圖片分類跟著改；刪掉的就不再看心情

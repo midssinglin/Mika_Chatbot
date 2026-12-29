@@ -113,21 +113,22 @@ async function claude({ cfg, model, system, messages, tools, webSearch, noTools,
 
 // ---------- Ollama ----------
 function toOllama(messages, system) {
-  const out = [{ role: 'system', content: system.stable + '\n\n' + system.volatile }];
-  for (const m of messages) {
-    if (m.role === 'user') out.push({ role: 'user', content: m.text || '請看附圖', ...(m.images?.length ? { images: m.images.map((i) => i.data) } : {}) });
+  // 每次都會變的提示放在最後一句，前面的內容不變，模型就不用從頭重讀，回得比較快
+  const at = messages.findLastIndex((m) => m.role === 'user'), out = [{ role: 'system', content: system.stable || system.volatile }], tip = system.stable && system.volatile ? `【這次的提示，主人看不到，不要念出來】\n${system.volatile}\n\n【主人說】\n` : '';
+  for (const [i, m] of messages.entries()) {
+    if (m.role === 'user') out.push({ role: 'user', content: (i === at ? tip : '') + (m.text || '請看附圖'), ...(m.images?.length ? { images: m.images.map((x) => x.data) } : {}) });
     else if (m.role === 'tool') for (const r of m.results) out.push({ role: 'tool', tool_name: r.name, content: r.content });
     else out.push({ role: 'assistant', content: m.text || '', ...(m.calls?.length ? { tool_calls: m.calls.map((c, i) => ({ type: 'function', function: { index: i, name: c.name, arguments: c.args } })) } : {}) });
   }
   return out;
 }
 
-async function ollama({ cfg, model, system, messages, tools, noTools, signal, onText, chatty }) {
+async function ollama({ cfg, model, system, messages, tools, noTools, signal, onText, chatty, vivid }) {
   if (noTools) tools = [];
   if (!model) throw new UserError('還沒有選本地模型。請先安裝 Ollama 並下載模型，再到「設定」選擇。');
   let r;
   try {
-    r = await fetch(new URL('/api/chat', cfg.ollamaUrl), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: true, keep_alive: '20m', ...(cfg.ollamaThink || chatty ? {} : { think: false }), messages: toOllama(messages, system), options: { num_ctx: chatty || cfg.ollamaCtx, ...(chatty ? { num_predict: 500, repeat_penalty: 1.15 } : {}) }, ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })) } : {}) }) });
+    r = await fetch(new URL('/api/chat', cfg.ollamaUrl), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: true, keep_alive: '20m', ...(cfg.ollamaThink || chatty ? {} : { think: false }), messages: toOllama(messages, system), options: { num_ctx: chatty || cfg.ollamaCtx, ...(chatty ? { num_predict: 500, repeat_penalty: 1.15 } : vivid ? { temperature: .8, top_p: .92, repeat_penalty: 1.08, num_predict: 900 } : {}) }, ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })) } : {}) }) });
   } catch (e) { if (signal?.aborted) throw e; throw new UserError('連不上 Ollama，請確認它有在執行。'); }
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));

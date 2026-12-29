@@ -80,6 +80,7 @@ export async function jobs(root, ctx) {
 }
 
 export async function memories(root, ctx) {
-  const me = await api('/api/memories'); root.append(h('div.head', h('h1', '記得的事'), h('p', `${sec()}聊天時會自己記下重要的事。每一條都能刪掉，也可以直接說「記住…」「忘掉…」。`)));
+  const [me, cares] = await Promise.all([api('/api/memories'), api('/api/cares').catch(() => [])]); root.append(h('div.head', h('h1', '記得的事'), h('p', `${sec()}聊天時會自己記下重要的事。每一條都能刪掉，也可以直接說「記住…」「忘掉…」。`)));
   root.append(h('section.panel', h('h2', '記憶', btn('加一條', async () => { const v = await form('要記住什麼？', [{ name: 'text', label: '一句話', required: true, placeholder: '例如：我晚上 11 點後不想收到通知' }]); if (v) { await api('/api/memories', v); ctx.refresh(); } }, 'push')), me.length ? h('ul.list', me.map((m) => h('li', h('div.grow', m.text), btn('刪除', async () => { await api('/api/memories/delete', { id: m.id }); ctx.refresh(); }, 'quiet danger')))) : h('p.muted', '還沒有記憶。')));
+  root.append(h('section.panel', h('h2', '掛心的事'), h('p', { style: 'margin-bottom:10px' }, '你提過的考試、交件和不順心的事。過了那天會順口問一次，只問一次；說「不想聊這個」就不會再提。'), cares.length ? h('ul.list', cares.map((c) => h('li', h('div.grow', c.text, h('div.small.muted', `${new Date(c.due).toLocaleDateString('zh-TW')} 之後會問`)), btn('刪除', async () => { await api('/api/cares/delete', { id: c.id }); ctx.refresh(); }, 'quiet danger')))) : h('p.muted', '目前沒有。')));
 }

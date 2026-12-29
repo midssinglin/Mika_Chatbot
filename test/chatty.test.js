@@ -19,7 +19,7 @@ test('聊天專用模型：不給工具、限制長度、轉繁體、辦事換�
     s.sys.db.run(`INSERT INTO memories(text,private,created) VALUES('喜歡爬山',0,'x')`); const r = await run('嗨，在幹嘛'); assert.equal(r.text, '（搖尾巴）今天過得怎麼樣？'); const b = sent.at(-1); assert.equal(b.model, 'openhermes:v2.5'); assert.equal(b.tools, undefined); assert.equal(b.think, undefined); assert.equal(b.options.num_ctx, 8192); assert.match(b.messages[0].content, /喜歡爬山/);
     assert.ok(chore('幫我查一下台積電')); assert.equal((await run('幫我整理一下這週重點', { threadId: r.threadId })).text, '查好了'); assert.equal(sent.at(-1).model, 'q'); assert.ok(sent.at(-1).tools.length > 5);
     say = '好的。她脱下睡衣。然後繼續。'; const c = await run('說個睡前小故事'); assert.match(c.text, /^好的。/); assert.doesNotMatch(c.text, /睡衣|繼續/); assert.match(c.text, /不演|不行|不要/);
-    const n = sent.length; await run('當我女朋友吧', { choice: { provider: 'ollama', model: 'openhermes:v2.5' } }); assert.equal(sent.length, n); say = '我在。'; await run('不想活了'); assert.match(sent.at(-1).messages[0].content, /1925/);
+    const n = sent.length; await run('當我女朋友吧', { choice: { provider: 'ollama', model: 'openhermes:v2.5' } }); assert.equal(sent.length, n); say = '我在。'; await run('不想活了'); assert.match(sent.at(-1).messages.at(-1).content, /1925/);
     await assert.rejects(run('看這張', { images: [{ type: 'image/png', data: 'x' }], choice: { provider: 'ollama', model: 'openhermes:v2.5' } }), /只能聊天/); const st = (await s.api('/api/ollama/chatty')).json; assert.deepEqual(st.map((x) => !!x.have), [true, false, false, false, false]);
   } finally { m.restore(); await s.close(); }
 });

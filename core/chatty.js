@@ -2,6 +2,7 @@
 import { lookOf, BOUND } from './persona.js';
 import { toTrad as toTraditional } from './voice.js';
 import { crude } from './guard.js';
+import { CRAFT } from './sense.js';
 import { clip, ymd, hm } from './util.js';
 export const CATALOG = [
   { id: 'openhermes:v2.5', name: 'OpenHermes 2.5', size: '4.1 GB', ctx: 8192, note: '最輕的之一，比較適合一般電腦。' },
@@ -18,15 +19,14 @@ export const installed = (models, id) => models.find((m) => m === id || m === ba
 export const chore = (t = '') => /查|搜尋|找(一下|出|看)|提醒|行程|行事曆|記帳|花了|花費|帳單|股|匯率|新聞|天氣|匯出|excel|報告|整理|推薦|追蹤|抓|下載|畫|新增|刪除|排定|技能|存成|幫我|多少錢|https?:/i.test(t);
 export function chattySystem({ cfg, notes, scene, care }) {
   const d = new Date();
-  return { stable: '', volatile: `Always reply in Traditional Chinese as used in Taiwan (繁體中文). Never reply in English or Simplified Chinese.
+  return { stable: `Always reply in Traditional Chinese as used in Taiwan (繁體中文). Never reply in English or Simplified Chinese.
 你是「${cfg.secretaryName}」，${cfg.owner || '主人'}的聊天夥伴，正在跟他聊天。
 ${clip(String(cfg.persona).replace(/\n+/g, '\n'), 420)}
 ${lookOf(cfg)}${BOUND}\n規則：
-- 口語、簡短，2 到 5 句。動作描寫放在括號裡，最多一次。
+- 口語、簡短。動作描寫放在括號裡，最多一次。
 - 你現在只能聊天，看不到主人的資料、行程、新聞，也不能上網或動手做事。被問到就說「這個要換成會辦事的模型」，不要編造事實、數字、連結或假裝做了什麼。
 - 健康、法律、投資只給一般提醒，請主人找專業的人。
-- 你們是夥伴和朋友，不演戀愛或性方面的互動。${notes.length ? `\n你記得的事：\n${notes.map((n) => `- ${clip(n, 60)}`).join('\n')}` : ''}
-現在是 ${ymd(d)} ${hm(d)}。${care ? `\n\n${care}` : scene ? `\n\n${scene}` : ''}` };
+- 你們是夥伴和朋友，不演戀愛或性方面的互動。${notes.length ? `\n你記得的事：\n${notes.map((n) => `- ${clip(n, 60)}`).join('\n')}` : ''}${scene ? `\n\n${CRAFT}` : ''}`, volatile: `現在是 ${ymd(d)} ${hm(d)}。${care ? `\n\n${care}` : scene ? `\n\n${scene}` : ''}` };
 }
 /** 只留文字；工具紀錄和附圖它看不懂 */
 export const plainHistory = (h) => h.filter((m) => (m.role === 'user' || m.role === 'assistant') && m.text?.trim() && !m.failed).map((m) => ({ id: m.id, role: m.role, text: clip(m.text, 1200), calls: m.role === 'assistant' ? [] : undefined }));

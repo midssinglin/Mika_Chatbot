@@ -11,7 +11,7 @@ const DEFAULTS = {
   allowCloudForPrivate: true,
   claudeKey: '', claudeWebSearch: true,
   ollamaUrl: 'http://127.0.0.1:11434', ollamaCtx: 16384, ollamaThink: false, ollamaAuto: true,
-  scene: { on: true, dir: '', phone: true, pace: 'normal', base: {}, cats: null, mood: null },
+  scene: { on: true, dir: '', phone: true, pace: 'normal', length: 'auto', base: {}, cats: null, mood: null },
   openaiKey: '', geminiKey: '',
   pictures: { dir: '', inbox: '', site: 'https://perchance.org/ai-character-generator', provider: 'openai', openaiModel: 'gpt-image-2.6-flare', geminiModel: 'gemini-nano-banana-2.1', quality: 'medium', daily: 20 },
   telegram: { token: '', chatId: null, pairCode: '', offset: 0, allowPrivate: true },

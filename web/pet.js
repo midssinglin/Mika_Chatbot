@@ -1,7 +1,7 @@
 // 桌面寵物 Mika：動作由 rig.js 的骨架產生，這裡負責行為、丟接球、睡覺做夢、情緒泡泡，以及和聊天連動
 import { h, btn, toast, sec, api } from './ui.js';
 import { createRig, VIEW } from './rig.js';
-import { toneOf, heard, jobOf, kudos } from './tone.js';
+import { toneOf, heard, jobOf, kudos, lineTone } from './tone.js';
 import { PROPS, TOPIC_DREAMS } from './pet-art.js';
 
 const RATIO = 460 / 1060, SIZE = { s: .5, m: .68, l: .86 }; // 佔舞台高度的比例
@@ -199,6 +199,8 @@ export function createPet({ go, chat, character }) {
   ];
 
   // ---------- 每一格 ----------
+  const LINE = { ask: 'smile', happy: 'happy', star: 'star', proud: 'proud', sad: 'sad', worry: 'worry', surprise: 'surprise', focus: 'focus', smile: 'smile' };
+  let line = 'smile', spoke = false, soft = false, quiet = 0, lastChat = 0;
   function tick(t) {
     if (stopped) return; raf = win().requestAnimationFrame(tick); const dt = clamp((t - prev) / 1000, .001, .05), n = Date.now(), still = calm(); prev = t;
     if (!drag && (y > 0 || vy > 0)) { vy -= G() * dt; y += vy * dt; if (y <= 0) { const hit = -vy; y = 0; vy = 0; rig.kick('sq', clamp(hit / H * .55, .3, 2.2)); rig.kick('crouch', clamp(hit / H * 150, 60, 700)); if (mode === 'fall') landed(hit); } place(); }
@@ -207,8 +209,8 @@ export function createPet({ go, chat, character }) {
     if (ball) ballTick(dt); if (!bubble.hidden && n > hideAt && !bubble.matches(':hover,:focus-within')) hush(); if (!emo.hidden && n > emoAt) feel(null);
     if (mode === 'stand') {
       if (mouse && n - mouse.t < 1800 && !still) { rig.to.lookX = clamp((mouse.x - cx()) / H * 2.2, -2.2, 2.2); rig.to.lookY = clamp((y + H * .88 - mouse.y) / H * 2, -2, 2); rig.to.head = clamp((mouse.x - cx()) / H * 3.5, -7, 7); } else { rig.to.lookX = rig.to.lookY = rig.to.head = 0; }
-      if (n - stream < 420) rig.face(Math.floor(n / 130) % 2 ? 'talk' : 'smile'); else if (rig.mood === 'talk') rig.face('smile'); if (n > nextBlink) { if (rig.mood === 'smile') { rig.face('blink'); later(120).then(() => rig.mood === 'blink' && mode === 'stand' && rig.face('smile')); } nextBlink = n + rnd(2200, 6000); }
-      if (n > nextIdle) { nextIdle = n + rnd(6000, 13000); if (!busy && bubble.hidden && !pet.matches(':hover,:focus-within') && n - stream > 3000) { if (n - lastTouch > 5 * 60e3) nap(); else if (n - lastTouch > 110e3 && n > showAt) { showAt = n + 45e3; one(pref.walk && !still ? (own ? [peek, knock] : [peek, knock, skit]) : own ? [comic] : [skit])(); } else if (Math.random() < .13 && n > showAt) { showAt = n + 60e3; one([sneak, comic])(); } else if (pref.walk && !still && Math.random() < .5) stroll(); else act(one(IDLE)); } }
+      if (n - stream < 420) { rig.face(Math.floor(n / 130) % 2 ? 'talk' : LINE[line] || 'smile'); spoke = true; } else if (spoke) { spoke = false; rig.face(stream ? LINE[line] || 'smile' : 'smile'); } if (n > nextBlink) { if (rig.mood === 'smile') { rig.face('blink'); later(120).then(() => rig.mood === 'blink' && mode === 'stand' && rig.face('smile')); } nextBlink = n + rnd(2200, 6000); }
+      if (n > nextIdle) { nextIdle = n + rnd(6000, 13000); if (!busy && bubble.hidden && !pet.matches(':hover,:focus-within') && n - stream > 3000) { if (n < quiet) act(one([IDLE[1], IDLE[7]])); else if (n - lastChat < 150e3) act(one(IDLE)); else if (n - lastTouch > 5 * 60e3) nap(); else if (n - lastTouch > 110e3 && n > showAt) { showAt = n + 45e3; one(pref.walk && !still ? (own ? [peek, knock] : [peek, knock, skit]) : own ? [comic] : [skit])(); } else if (Math.random() < .13 && n > showAt) { showAt = n + 60e3; one([sneak, comic])(); } else if (pref.walk && !still && Math.random() < .5) stroll(); else act(one(IDLE)); } }
     }
     if (mode !== 'sleep' || !canvas.hidden) { rig.update(dt, { x, still }).draw(still); follow(); }
   }
@@ -250,9 +252,14 @@ export function createPet({ go, chat, character }) {
       ask: () => { feel('question', 4000); return beats(ok, [[1700, { head: 18, hx: 8, lean: 4 }, 'smile'], [900, { head: 12 }, 'surprise']]); }, happy: () => { feel('heart'); return beats(ok, [[230, { crouch: 35 }, 'happy'], [450, { jump: .17, head: 8 }], [900, { head: -8, hip: 8 }, 'proud']]); },
     })[tone]());
   }
+  /** 邊說邊換表情，身體也跟著小小動一下 */
+  function speak(text) {
+    line = lineTone(text); if (mode !== 'stand' || calm()) return; const k = Math.random() < .5 ? 1 : -1;
+    ({ ask: () => rig.kick('head', 150 * k), happy: () => { rig.kick('hy', -170); rig.kick('hip', 60 * k); }, star: () => { rig.kick('sq', .5); rig.kick('hy', -260); }, proud: () => { rig.kick('hy', -200); rig.kick('head', 90 * k); }, sad: () => { rig.kick('hy', 170); rig.kick('head', 60 * k); }, worry: () => { rig.kick('hy', 110); rig.kick('lean', -60); }, surprise: () => rig.kick('sq', .6), focus: () => rig.kick('head', 110 * k) })[line]?.();
+  }
   function onChat(e) {
     if (!free()) return; if (shy && ['step', 'stream', 'done'].includes(e.type)) { if (e.type === 'done') shy.over = true; return; } // 先不好意思完
-    if (e.type === 'user') { lastTouch = Date.now(); lonely = 0; working(kudos(e.text) ? 'shy' : heard(e.text)); } else if (e.type === 'step') { if (mode === 'think') { feel(jobOf(e.title), 0); rig.kick('hy', -160); } } else if (e.type === 'stream') { stream = Date.now(); if (mode === 'think') { stand(); feel(null); } } else if (e.type === 'done' || e.type === 'fail') { stream = 0; respond(toneOf(e.text, e.type === 'fail')); } else if (e.type === 'ask') hello('我需要你點頭一下！', { ms: 60000 }); else if (e.type === 'stop' && mode === 'think') stand(); }
+    if (e.type === 'line') return speak(e.text); if (e.type === 'user') { lastTouch = lastChat = Date.now(); lonely = 0; line = 'smile'; const felt = heard(e.text); soft = ['comfort', 'care'].includes(felt); if (soft) quiet = Date.now() + 10 * 60e3; else if (['praise', 'play'].includes(felt)) quiet = 0; working(kudos(e.text) ? 'shy' : heard(e.text)); } else if (e.type === 'step') { if (mode === 'think') { feel(jobOf(e.title), 0); rig.kick('hy', -160); } } else if (e.type === 'stream') { stream = Date.now(); if (mode === 'think') { stand(); feel(null); } } else if (e.type === 'done' || e.type === 'fail') { stream = 0; lastChat = Date.now(); respond(soft && e.type === 'done' ? 'care' : toneOf(e.text, e.type === 'fail')); line = 'smile'; } else if (e.type === 'ask') hello('我需要你點頭一下！', { ms: 60000 }); else if (e.type === 'stop' && mode === 'think') stand(); }
   /** 和右邊聊天是同一段對話；開著小視窗時，答案也放進泡泡 */
   async function ask(text) {
     if (!text.trim()) return; if (busy || chat.busy) return say('我還在忙上一題，等我一下。'); busy = true; const r = await chat.say(text).catch((e) => ({ fail: e.message })); busy = false; if (stopped || !pip || !r) return;

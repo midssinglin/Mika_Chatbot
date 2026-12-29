@@ -1,6 +1,6 @@
 // 心情的規則：有哪些數值、什麼話加減多少、什麼時候算什麼狀態。全部可以在設定頁改；這裡是預設值和計算方法。
 import { UserError } from './util.js';
-import { heard } from '../web/tone.js';
+import { heard, feelOf } from '../web/tone.js';
 const w = (s) => s.split(' ');
 export const DEFAULT = {
   half: 3, // 幾小時退回一半
@@ -32,6 +32,7 @@ export function settle(m, hours, M = DEFAULT, d) { const k = 0.5 ** (hours / M.h
 export function react(m, text, M = DEFAULT) {
   const out = { ...m }, why = [], hits = [], low = String(text).toLowerCase(), add = (o) => { for (const [k, v] of Object.entries(o)) if (k in out) out[k] = cap(out[k] + v); };
   for (const r of M.rules) { const x = r.words.find((y) => low.includes(y.toLowerCase())); if (x) { add(r.add); why.push(r.why); hits.push({ why: r.why, word: x, add: r.add }); } }
+  if (feelOf(text)?.feel === 'joy' && !hits.some((h) => h.add.joy > 0)) { add({ joy: 14 }); why.push('主人有開心的事'); hits.push({ why: '主人有開心的事', word: '自動判斷', add: { joy: 14 } }); }
   if (heard(text) === 'comfort') { add({ care: 50, play: -20, joy: -4 }); why.push('主人看起來累了或心情不好'); hits.push({ why: '主人看起來累了或心情不好', word: '自動判斷', add: { care: 50 } }); }
   add(Object.fromEntries(M.attrs.filter((a) => a.talk).map((a) => [a.key, a.talk]))); return { m: out, why, hits };
 }

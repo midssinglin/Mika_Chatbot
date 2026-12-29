@@ -84,14 +84,14 @@ export function createChat(root, { state, reload, go }) {
     msgs.append(userBubble({ text: typed || (images.length ? '' : att.map((f) => f.name).join('、')), images: images.map((i) => `data:${i.type};base64,${i.data}`) }));
     if (textIn === undefined) { input.value = ''; input.style.height = 'auto'; } files = []; paintFiles(); mood('think'); tell('user', { text: typed });
     const me = seq, mine = { id: threadId }, [provider, id] = model.value.split('|'); busy = mine; sendBtn.textContent = '停止'; let quick = false, fail = '', all = '';
-    let cur = null, buf = '', steps = null; const rows = {}, made = [], wait = h('div.steps', h('div', h('span', h('span.spin')), h('span', '我去找找'))); msgs.append(wait); bottom(true);
+    let cur = null, buf = '', steps = null, spoke = 0; const rows = {}, made = [], wait = h('div.steps', h('div', h('span', h('span.spin')), h('span', '正在想'))); msgs.append(wait); bottom(true);
     const on = (e) => {
       if (e.type === 'text') all += e.text; if (e.type === 'flush') all = '';
       if (e.type === 'start') { mine.id = e.threadId; quick = !!e.quick; if (me === seq) { threadId = e.threadId; store.set('thread', threadId); } sub.textContent = e.quick ? e.model : `${e.model}${e.local ? '，本地模型' : '，雲端模型'}`; }
       if (me !== seq) return;
-      if (e.type === 'text') { wait.remove(); if (!cur) { cur = h('div.msg'); msgs.append(cur); buf = ''; steps = null; } buf += e.text; tell('stream'); cur.replaceChildren(markdown(buf.replace(/<think>[\s\S]*?(<\/think>|$)/g, ''))); }
+      if (e.type === 'text') { wait.remove(); if (!cur) { cur = h('div.msg'); msgs.append(cur); buf = ''; spoke = 0; steps = null; } buf += e.text; tell('stream'); for (let m; (m = /[。！？!?～…]+[」』）)]*|\n+/.exec(buf.slice(spoke))) && spoke + m.index + m[0].length <= buf.length;) { const line = buf.slice(spoke, spoke + m.index + m[0].length); spoke += line.length; if (line.trim()) tell('line', { text: line }); } cur.replaceChildren(markdown(buf.replace(/<think>[\s\S]*?(<\/think>|$)/g, ''))); }
       if (e.type === 'flush') cur = null;
-      if (e.type === 'file') made.push(e.file); if (e.type === 'scene') { moods.paint(e); if (e.pic) { made.scene = e; tell('pic', { pic: e }); } }
+      if (e.type === 'mood') moods.paint(e); if (e.type === 'file') made.push(e.file); if (e.type === 'scene') { moods.paint(e); if (e.pic) { made.scene = e; tell('pic', { pic: e }); } }
       if (e.type === 'step') { if (!e.done && !rows[e.id]) tell('step', { title: e.title }); wait.remove(); if (rows[e.id]) { rows[e.id].icon.replaceChildren(e.error ? '✕' : '✓'); if (e.error) rows[e.id].el.append(h('span.bad', e.error)); } else { cur = null; if (!steps || steps !== msgs.lastElementChild) { steps = h('div.steps'); msgs.append(steps); } rows[e.id] = stepRow(e.title, e.detail); if (e.done) rows[e.id].icon.replaceChildren('✓'); steps.append(rows[e.id].el); } }
       if (e.type === 'done') { mood(HEAD_OF[toneOf(buf)]); tell('done', { text: buf }); for (const f of made) msgs.append(fileCard(f)); if (made.scene) msgs.append(sceneCard(made.scene, () => me === seq && bottom(true))); if (e.quick && /沉浸/.test(typed)) reload().then(paintScene); setTimeout(() => me === seq && !busy && mood('idle'), 6000); if (cur && e.sources?.length) cur.append(srcList(e.sources)); }
       if (e.type === 'stopped') { mood('idle'); tell('stop'); msgs.append(h('p.muted', '已停止')); }
