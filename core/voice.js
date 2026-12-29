@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { inflateRawSync } from 'node:zlib';
 import { UserError } from './util.js';
 import { FROM, TO, SHARED } from './vendor/s2t.js';
+import { rmSync } from './rm.js';
 
 // 官方發布的固定版本，下載後核對 SHA-256，對不上就不使用
 const REL = 'https://github.com/ggml-org/whisper.cpp/releases/download/b5454/';
@@ -67,29 +68,29 @@ export function createVoice({ dataDir, engine = ENGINE[`${process.platform}-${pr
   async function pull(url, sha, target, step) {
     const part = target + '.part'; let have = fs.existsSync(part) ? fs.statSync(part).size : 0; const hash = createHash('sha256'); if (have) for await (const c of fs.createReadStream(part)) hash.update(c);
     let r; try { r = await fetch(url, { headers: have ? { range: `bytes=${have}-` } : {} }); } catch { throw new UserError('下載失敗，請檢查網路後再按一次，會從中斷處繼續'); }
-    if (r.status === 416) { fs.rmSync(part, { force: true }); return pull(url, sha, target, step); } if (!r.ok) throw new UserError(`下載失敗（${r.status}）`); if (have && r.status !== 206) { fs.rmSync(part); return pull(url, sha, target, step); }
+    if (r.status === 416) { rmSync(part, { force: true }); return pull(url, sha, target, step); } if (!r.ok) throw new UserError(`下載失敗（${r.status}）`); if (have && r.status !== 206) { rmSync(part); return pull(url, sha, target, step); }
     state = { step, done: have, total: have + (+r.headers.get('content-length') || 0), error: '' }; const f = fs.createWriteStream(part, { flags: 'a' });
     try { for await (const c of r.body) { hash.update(c); state.done += c.length; if (!f.write(c)) await new Promise((ok) => f.once('drain', ok)); } } catch { throw new UserError('下載中斷，再按一次會從中斷處繼續'); } finally { await new Promise((ok) => f.end(ok)); }
-    if (hash.digest('hex') !== sha) { fs.rmSync(part, { force: true }); throw new UserError('下載的檔案和官方版本對不上，為了安全已刪除，請再試一次'); } fs.renameSync(part, target);
+    if (hash.digest('hex') !== sha) { rmSync(part, { force: true }); throw new UserError('下載的檔案和官方版本對不上，為了安全已刪除，請再試一次'); } fs.renameSync(part, target);
   }
   const whisper = (args, timeout) => new Promise((ok, no) => execFile(exe, args, { cwd: dir, timeout, windowsHide: true, maxBuffer: 1e6, encoding: 'utf8' }, (e, out, err) => (e ? no(Object.assign(e, { tail: String(err).slice(-300) })) : ok(out))));
   /** 裝好先跑一次，免得等到手機傳語音才發現不能用 */
-  async function probe() { const f = path.join(dir, 'probe.wav'); fs.writeFileSync(f, wav(new Float32Array(16000))); try { await whisper(['-m', 'model.bin', '-f', 'probe.wav', ...settingsFor(1)], 120000); } catch (e) { console.error('語音試跑', e.code, e.message, e.tail); throw new UserError(/3221225781|3221225595/.test(String(e.code)) ? '這台電腦缺少 Microsoft Visual C++ 執行元件。請從微軟官網安裝「Visual C++ Redistributable（x64）」，再按一次。' : '辨識程式在這台電腦上跑不起來，錯誤已寫進記錄檔'); } finally { fs.rmSync(f, { force: true }); } }
+  async function probe() { const f = path.join(dir, 'probe.wav'); fs.writeFileSync(f, wav(new Float32Array(16000))); try { await whisper(['-m', 'model.bin', '-f', 'probe.wav', ...settingsFor(1)], 120000); } catch (e) { console.error('語音試跑', e.code, e.message, e.tail); throw new UserError(/3221225781|3221225595/.test(String(e.code)) ? '這台電腦缺少 Microsoft Visual C++ 執行元件。請從微軟官網安裝「Visual C++ Redistributable（x64）」，再按一次。' : '辨識程式在這台電腦上跑不起來，錯誤已寫進記錄檔'); } finally { rmSync(f, { force: true }); } }
   return {
     async test(args) { if (!ready()) throw new UserError('語音功能還沒安裝'); const job = line.then(async () => {
-      const f = path.join(dir, 'say.wav'), rows = []; try { for (const text of SAY) { fs.rmSync(f, { force: true }); if (!(await speak(text, f))) break; const sec = (fs.statSync(f).size - 44) / 32000, t = Date.now(), heard = clean(await whisper(['-m', 'model.bin', '-f', 'say.wav', ...(args || settingsFor(sec))], 240000)); rows.push({ said: text, heard, ms: Date.now() - t, right: match(text, heard) }); } } finally { fs.rmSync(f, { force: true }); }
+      const f = path.join(dir, 'say.wav'), rows = []; try { for (const text of SAY) { rmSync(f, { force: true }); if (!(await speak(text, f))) break; const sec = (fs.statSync(f).size - 44) / 32000, t = Date.now(), heard = clean(await whisper(['-m', 'model.bin', '-f', 'say.wav', ...(args || settingsFor(sec))], 240000)); rows.push({ said: text, heard, ms: Date.now() - t, right: match(text, heard) }); } } finally { rmSync(f, { force: true }); }
       if (!rows.length) { const t = Date.now(); await probe(); return { ok: true, ms: Date.now() - t, rows }; } return { ok: true, ms: Math.round(rows.reduce((n, r) => n + r.ms, 0) / rows.length), rows };
     }); line = job.catch(() => {}); return job; },
     status: () => ({ supported: !!engine || ready(), ready: ready(), busy: !!job, ...state }),
     install() {
       if (!engine) throw new UserError('這個作業系統還不能自動安裝語音辨識'); if (ready()) return { ok: true };
       job ||= (async () => {
-        fs.mkdirSync(dir, { recursive: true }); if (!fs.existsSync(exe)) { const z = path.join(dir, 'engine.zip'); await pull(engine[0], engine[1], z, '辨識程式'); const got = unzip(fs.readFileSync(z), (n) => n === path.basename(exe) || /\.dll$/i.test(n)); if (!got.some(([n]) => n === path.basename(exe))) throw new UserError('官方檔案的內容和預期不同，沒有安裝'); for (const [n, b] of got.sort(([a]) => (a === path.basename(exe) ? 1 : -1))) fs.writeFileSync(path.join(dir, n), b, { mode: 0o755 }); fs.rmSync(z, { force: true }); }
+        fs.mkdirSync(dir, { recursive: true }); if (!fs.existsSync(exe)) { const z = path.join(dir, 'engine.zip'); await pull(engine[0], engine[1], z, '辨識程式'); const got = unzip(fs.readFileSync(z), (n) => n === path.basename(exe) || /\.dll$/i.test(n)); if (!got.some(([n]) => n === path.basename(exe))) throw new UserError('官方檔案的內容和預期不同，沒有安裝'); for (const [n, b] of got.sort(([a]) => (a === path.basename(exe) ? 1 : -1))) fs.writeFileSync(path.join(dir, n), b, { mode: 0o755 }); rmSync(z, { force: true }); }
         if (!fs.existsSync(bin)) await pull(model[0], model[1], bin, '語音模型'); state = { step: '試跑', done: 0, total: 0, error: '' }; await probe(); state = { step: '', done: 0, total: 0, error: '' };
       })().catch((e) => { state = { step: '', done: 0, total: 0, error: e instanceof UserError ? e.message : `安裝失敗：${e.code || e.message}` }; if (!(e instanceof UserError)) console.error('語音', e); }).finally(() => { job = null; });
       return { ok: true };
     },
-    remove() { if (job) throw new UserError('正在下載，請等它完成'); fs.rmSync(dir, { recursive: true, force: true }); state = { step: '', done: 0, total: 0, error: '' }; },
+    remove() { if (job) throw new UserError('正在下載，請等它完成'); rmSync(dir, { recursive: true, force: true }); state = { step: '', done: 0, total: 0, error: '' }; },
     /** Ogg/Opus → 文字。一次只辨識一段，免得搶 CPU */
     transcribe(buf) {
       const run = async () => {
@@ -98,7 +99,7 @@ export function createVoice({ dataDir, engine = ENGINE[`${process.platform}-${pr
         // 檔名用相對路徑：使用者資料夾有中文時，Windows 的命令列參數可能會亂碼
         try { return clean(await whisper(['-m', 'model.bin', '-f', name, ...settingsFor(pcm.length / 16000)], 240000)); }
         catch (er) { console.error('語音辨識', er.message, er.tail); throw new UserError(er.killed ? '這段語音太長，辨識超時了' : '語音辨識沒有成功，請改用文字'); }
-        finally { fs.rmSync(file, { force: true }); }
+        finally { rmSync(file, { force: true }); }
       };
       const p = line.then(run, run); line = p.catch(() => {}); return p;
     },

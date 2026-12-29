@@ -62,3 +62,8 @@ test('和卜卜完全分開：埠號、資料庫、Cookie、自動啟動檔都�
   const { autostartFile } = await import('../core/launch.js'), a = autostartFile({ platform: 'win32', home: 'C:\\U', appData: 'C:\\A', node: 'n', server: 'C:\\x\\server.js' }); assert.match(a.file, /Mika_Chatbot\.vbs$/); assert.match(fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8'), /\|\| 3220/); assert.match(fs.readFileSync(new URL('../core/lock.js', import.meta.url), 'utf8'), /mikachat_key/);
   const s = await boot(); try { assert.ok(fs.existsSync(path.join(s.dir, 'chat.db'))); assert.equal((await s.api('/api/ping')).json.app, 'mikachat'); assert.equal((await s.real(s.base + '/api/state')).status, 403); for (const j of ['notes', 'backup']) { const row = s.sys.db.get('SELECT * FROM jobs WHERE key=?', j); assert.doesNotMatch((await s.sys.scheduler.runJob(row, { manual: true })).status, /失敗/); } assert.ok(fs.readdirSync(path.join(s.dir, 'backups')).some((f) => /^chat-/.test(f))); await s.api('/api/lock', { password: 'secret1' }); assert.equal((await s.api('/api/state')).status, 401); } finally { await s.close(); }
 });
+
+test('刪除：系統說刪了卻還在時，改用另一種方法真的刪掉', async () => {
+  const { rmSync } = await import('../core/rm.js'), d = fs.mkdtempSync(path.join(os.tmpdir(), '刪除-')), real = fs.rmSync; fs.mkdirSync(path.join(d, '子/孫'), { recursive: true }); fs.writeFileSync(path.join(d, '子/孫/a.txt'), 'x'); fs.writeFileSync(path.join(d, 'b.txt'), 'x');
+  fs.rmSync = () => {}; try { rmSync(path.join(d, 'b.txt')); assert.equal(fs.existsSync(path.join(d, 'b.txt')), false); rmSync(d, { recursive: true, force: true }); assert.equal(fs.existsSync(d), false); } finally { fs.rmSync = real; } rmSync(d, { force: true }); assert.throws(() => rmSync(d));
+});

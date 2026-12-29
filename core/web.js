@@ -10,6 +10,7 @@ import { dreamsOf } from '../web/tone.js';
 import { autostart, launchBackground, openFolder } from './launch.js';
 import { CLAUDE_MODELS, listOllama, isLocal, claudeRefused } from './models.js';
 import { CATALOG, chatOnly, installed } from './chatty.js';
+import { rmSync } from './rm.js';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.bcmap': 'application/octet-stream', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json' };
@@ -187,7 +188,7 @@ export function createWeb({ db, config, agent, files, recall, scheduler, reminde
         if (!['same-origin', undefined].includes(req.headers['sec-fetch-site'])) return json(403, { error: '來源不明的請求' });
         const f = path.join(dataDir, 'export.db'); db.backupTo(f);
         res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="mikachat-${now().slice(0, 10)}.db"`, 'content-length': fs.statSync(f).size });
-        return fs.createReadStream(f).on('close', () => fs.rmSync(f, { force: true })).pipe(res);
+        return fs.createReadStream(f).on('close', () => rmSync(f, { force: true })).pipe(res);
       }
       if (req.method === 'GET') {
         if (p === '/') p = '/index.html';

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { UserError, now } from './util.js';
 import { LEWD } from './studio.js';
+import { rmSync } from './rm.js';
 const WHOLE = ['owner', 'general', 'private', 'claudeKey', 'claudeWebSearch', 'ollamaUrl', 'ollamaCtx', 'ollamaThink', 'ollamaAuto', 'openaiKey', 'geminiKey'];
 export const siblingOf = (rootDir) => path.join(path.dirname(rootDir), 'bubu', 'data');
 const read = (from) => { try { return JSON.parse(fs.readFileSync(path.join(from, 'config.json'), 'utf8')); } catch { return null; } };
@@ -18,7 +19,7 @@ export function copySettings({ config, from }) {
 /** 語音辨識程式（約 200 MB）也複製一份，不用重新下載 */
 export async function copyVoice({ dataDir, from }) {
   const a = path.join(from, 'voice'), b = path.join(dataDir, 'voice'); if (!fs.existsSync(a) || fs.existsSync(b)) return false;
-  const tmp = b + '.copying'; fs.rmSync(tmp, { recursive: true, force: true }); await fs.promises.cp(a, tmp, { recursive: true }); fs.renameSync(tmp, b); return true;
+  const tmp = b + '.copying'; rmSync(tmp, { recursive: true, force: true }); await fs.promises.cp(a, tmp, { recursive: true }); fs.renameSync(tmp, b); return true;
 }
 /** 貼上的 Token 如果正被卜卜使用就擋下來 */
 export function usedByBubu(from, kind, token) { const s = read(from); return !!token && s?.[kind]?.token === token; }

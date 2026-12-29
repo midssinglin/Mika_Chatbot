@@ -4,12 +4,13 @@ import path from 'node:path';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { UserError } from './util.js';
 import { derive } from './vault.js';
+import { rmSync } from './rm.js';
 
 export function createLock({ config, dataDir }) {
   const open = new Map(), flag = path.join(dataDir, 'reset-lock'), id = (t) => createHash('sha256').update(t).digest('hex'); let bad = 0, until = 0, checking = false;
   const cfg = () => config.get().lock, enabled = () => !!cfg().hash, idle = () => cfg().idle * 60e3;
   /** 忘記密碼：能動到 data 資料夾的人（雙擊 reset-password.bat）可以清除 */
-  const reset = () => { if (enabled() && fs.existsSync(flag)) { config.set({ lock: { hash: '', salt: '' } }); open.clear(); bad = 0; until = 0; } fs.rmSync(flag, { force: true }); };
+  const reset = () => { if (enabled() && fs.existsSync(flag)) { config.set({ lock: { hash: '', salt: '' } }); open.clear(); bad = 0; until = 0; } rmSync(flag, { force: true }); };
   const tokenOf = (req) => (req.headers.cookie || '').match(/(?:^|;\s*)mikachat_key=([\w-]{40,})/)?.[1];
   const issue = () => { const t = randomBytes(32).toString('base64url'); open.set(id(t), Date.now()); return `mikachat_key=${t}; Path=/; HttpOnly; SameSite=Strict`; };
   async function verify(password) {

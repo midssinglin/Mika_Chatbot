@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { UserError } from './util.js';
+import { rmSync } from './rm.js';
 
 const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const serverFile = path.join(rootDir, 'server.js');
@@ -51,7 +52,7 @@ export const autostart = {
   status() { const a = autostartFile(); return { supported: !!a, enabled: !!a && fs.existsSync(a.file) }; },
   set(on) {
     const a = autostartFile(); if (!a) throw new UserError('這個系統還不支援自動啟動');
-    if (on) { fs.mkdirSync(path.dirname(a.file), { recursive: true }); fs.writeFileSync(a.file, a.content); } else fs.rmSync(a.file, { force: true });
+    if (on) { fs.mkdirSync(path.dirname(a.file), { recursive: true }); fs.writeFileSync(a.file, a.content); } else rmSync(a.file, { force: true });
     return this.status();
   },
   /** 資料夾搬家後，自動啟動還指著舊位置。舊位置已經沒有程式時才改，免得搶走另一份的設定 */

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { rmSync } from './rm.js';
 
 // Node 22 會對內建 SQLite 印實驗性警告，對使用者沒有意義
 const emit = process.emitWarning;
@@ -18,7 +19,7 @@ export function openDb(file) {
     get: (sql, ...p) => { const r = raw.prepare(sql).get(...p.map(bind)); return r ? { ...r } : undefined; },
     run: (sql, ...p) => { const r = raw.prepare(sql).run(...p.map(bind)); return { changes: Number(r.changes), id: Number(r.lastInsertRowid) }; },
     tx(fn) { raw.exec('BEGIN'); try { const r = fn(); raw.exec('COMMIT'); return r; } catch (e) { raw.exec('ROLLBACK'); throw e; } },
-    backupTo(target) { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.rmSync(target, { force: true }); raw.prepare('VACUUM INTO ?').run(target); },
+    backupTo(target) { fs.mkdirSync(path.dirname(target), { recursive: true }); rmSync(target, { force: true }); raw.prepare('VACUUM INTO ?').run(target); },
     close: () => raw.close(),
   };
   db.exec(`

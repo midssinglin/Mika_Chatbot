@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { Readable, Writable } from 'node:stream';
 import { DatabaseSync } from './db.js';
 import { UserError, now, ymd } from './util.js';
+import { rmSync } from './rm.js';
 
 const MAGIC = Buffer.from('MIKA1\n'), HEAD = MAGIC.length + 16 + 12, TAG = 16;
 export const derive = (password, salt, n = 32768) => new Promise((ok, no) => scrypt(String(password).normalize('NFKC'), salt, 32, { N: n, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }, (e, k) => (e ? no(e) : ok(k))));
@@ -24,7 +25,7 @@ export async function seal({ files, target, key, salt }) {
     const c = createCipheriv('aes-256-gcm', key, nonce); c.setAAD(head); fs.writeFileSync(tmp, head);
     await pipeline(Readable.from(body()), createGzip({ level: 6 }), c, fs.createWriteStream(tmp, { flags: 'a' }));
     fs.appendFileSync(tmp, c.getAuthTag()); await check(tmp, key); fs.renameSync(tmp, target);
-  } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  } catch (e) { rmSync(tmp, { force: true }); throw e; }
   return fs.statSync(target).size;
 }
 function opener(file, key) {
@@ -81,7 +82,7 @@ export function createVault({ db, config, dataDir, rootDir, family, character })
       if (!path.isAbsolute(dir)) throw new UserError('請填完整的資料夾位置，例如 D:\\Mika_Chatbot 備份');
       if (inside(dir, rootDir) || inside(dir, dataDir)) throw new UserError('不能放在 Mika_Chatbot 自己的資料夾裡，請選雲端硬碟或隨身碟');
       if (!b.key && !password) throw new UserError('請設定備份密碼'); if (password && String(password).length < 8) throw new UserError('備份密碼至少 8 個字');
-      try { fs.mkdirSync(dir, { recursive: true }); const t = path.join(dir, `.mikachat-test-${process.pid}`); fs.writeFileSync(t, 'ok'); fs.rmSync(t); } catch (e) { throw new UserError(`這個資料夾不能寫入：${e.code || e.message}`); }
+      try { fs.mkdirSync(dir, { recursive: true }); const t = path.join(dir, `.mikachat-test-${process.pid}`); fs.writeFileSync(t, 'ok'); rmSync(t); } catch (e) { throw new UserError(`這個資料夾不能寫入：${e.code || e.message}`); }
       const patch = { dir, keep: Math.min(60, Math.max(1, Number(keep) || b.keep)), error: '' };
       if (password) { const salt = randomBytes(16); patch.salt = salt.toString('base64'); patch.key = (await derive(password, salt)).toString('base64'); }
       config.set({ backup: patch });
@@ -90,7 +91,7 @@ export function createVault({ db, config, dataDir, rootDir, family, character })
     run() {
       busy ||= (async () => {
         const b = config.get().backup; if (!b.dir || !b.key) return '還沒設定位置，請到「設定 → 加密備份」';
-        const tmp = path.join(dataDir, 'backup-tmp'); fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+        const tmp = path.join(dataDir, 'backup-tmp'); rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
         try {
           if (!fs.existsSync(path.parse(b.dir).root)) throw new UserError('找不到備份用的磁碟，隨身碟可能沒插上');
           fs.mkdirSync(b.dir, { recursive: true }); db.backupTo(path.join(tmp, 'chat.db'));
@@ -98,24 +99,24 @@ export function createVault({ db, config, dataDir, rootDir, family, character })
           const kin = (family?.stores() || []).filter((m) => m.db).flatMap((m) => { const t = path.join(tmp, `${m.id}.db`), fd = path.join(m.dir, 'files'); m.db.backupTo(t); return [{ name: `family/${m.id}/chat.db`, path: t }, ...(fs.existsSync(fd) ? fs.readdirSync(fd).map((f) => ({ name: `family/${m.id}/files/${f}`, path: path.join(fd, f) })) : [])]; }).filter((f) => ENTRY.test(f.name));
           const fdir = path.join(dataDir, 'files'), files = [...kin, { name: 'chat.db', path: path.join(tmp, 'chat.db') }, { name: 'settings.json', path: path.join(tmp, 'settings.json') }, ...(fs.existsSync(fdir) ? fs.readdirSync(fdir).map((f) => ({ name: `files/${f}`, path: path.join(fdir, f) })).filter((f) => ENTRY.test(f.name)) : []), ...(character?.files() || []).filter((f) => ENTRY.test(f.name))];
           const size = await seal({ files, target: path.join(b.dir, `Mika_Chatbot 備份-${ymd()}.mikachat`), key: Buffer.from(b.key, 'base64'), salt: Buffer.from(b.salt, 'base64') });
-          for (const f of fs.readdirSync(b.dir).filter((x) => NAME.test(x)).sort().reverse().slice(b.keep)) fs.rmSync(path.join(b.dir, f), { force: true });
+          for (const f of fs.readdirSync(b.dir).filter((x) => NAME.test(x)).sort().reverse().slice(b.keep)) rmSync(path.join(b.dir, f), { force: true });
           config.set({ backup: { last: now(), size, error: '' } }); return `已加密備份到 ${b.dir}，保留最近 ${b.keep} 份`;
         } catch (e) { const m = e instanceof UserError ? e.message : e.code === 'ENOSPC' ? '備份位置的空間不夠' : `寫入失敗：${e.code || e.message}`; config.set({ backup: { error: m } }); throw new UserError(m); }
-        finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+        finally { rmSync(tmp, { recursive: true, force: true }); }
       })().finally(() => { busy = null; });
       return busy;
     },
     /** 收下備份檔並驗證，放到待還原區；真正替換在下次啟動、資料庫還沒打開時進行 */
     async prepare(stream, password) {
-      const dir = path.join(dataDir, 'restore'), up = path.join(dir, 'upload.mikachat'), next = path.join(dir, 'new'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(next, { recursive: true });
+      const dir = path.join(dataDir, 'restore'), up = path.join(dir, 'upload.mikachat'), next = path.join(dir, 'new'); rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(next, { recursive: true });
       try {
-        await pipeline(stream, fs.createWriteStream(up)); const meta = await unseal({ file: up, password, outDir: next }); fs.rmSync(up);
+        await pipeline(stream, fs.createWriteStream(up)); const meta = await unseal({ file: up, password, outDir: next }); rmSync(up);
         let t; try { const x = new DatabaseSync(path.join(next, 'chat.db'), { readOnly: true }); try { if (x.prepare('PRAGMA quick_check').get().quick_check !== 'ok') throw 0; t = x.prepare('SELECT count(*) n FROM threads').get().n; } finally { x.close(); } } catch { throw new UserError('備份裡的資料庫讀不出來'); }
         return { created: meta.created, threads: t, files: meta.files.filter((f) => f.name.startsWith('files/')).length };
-      } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
+      } catch (e) { rmSync(dir, { recursive: true, force: true }); throw e; }
     },
     confirm() { const dir = path.join(dataDir, 'restore'); if (!fs.existsSync(path.join(dir, 'new', 'chat.db'))) throw new UserError('沒有等待還原的備份，請重新選擇檔案'); fs.writeFileSync(path.join(dir, 'go'), now()); },
-    cancel() { fs.rmSync(path.join(dataDir, 'restore'), { recursive: true, force: true }); },
+    cancel() { rmSync(path.join(dataDir, 'restore'), { recursive: true, force: true }); },
   };
 }
 
@@ -127,7 +128,7 @@ export async function applyRestore(dataDir) {
   try {
     for (const f of ['chat.db', 'chat.db-wal', 'chat.db-shm', 'files', ...(fs.existsSync(path.join(next, 'wardrobe')) ? ['wardrobe'] : []), ...(fs.existsSync(path.join(next, 'family')) ? ['family'] : [])]) if (fs.existsSync(path.join(dataDir, f))) await move(path.join(dataDir, f), path.join(old, f));
     for (const f of ['chat.db', 'files', 'family', 'wardrobe']) if (fs.existsSync(path.join(next, f))) await move(path.join(next, f), path.join(dataDir, f));
-  } catch (e) { for (const [a, b] of moved.reverse()) try { fs.renameSync(b, a); } catch { /* 盡力還原 */ } fs.rmSync(path.join(dir, 'go'), { force: true }); console.error('還原失敗，保留原本的資料', e); return false; }
+  } catch (e) { for (const [a, b] of moved.reverse()) try { fs.renameSync(b, a); } catch { /* 盡力還原 */ } rmSync(path.join(dir, 'go'), { force: true }); console.error('還原失敗，保留原本的資料', e); return false; }
   try { const f = path.join(dataDir, 'config.json'), cur = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}, back = JSON.parse(fs.readFileSync(path.join(next, 'settings.json'), 'utf8')); for (const k of SECRETS) delete back[k]; fs.writeFileSync(f, JSON.stringify({ ...cur, ...back }, null, 2), { mode: 0o600 }); } catch (e) { console.error('設定沒有還原', e.message); }
-  fs.rmSync(dir, { recursive: true, force: true }); console.log(`已從備份還原，原本的資料在 ${old}`); return true;
+  rmSync(dir, { recursive: true, force: true }); console.log(`已從備份還原，原本的資料在 ${old}`); return true;
 }

@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { UserError } from './util.js';
 import { kindOf, LEWD } from './studio.js';
 import { CAST, OPT, WEAR, tidy, describe, wearText, tagsOf } from '../web/doll.js';
+import { rmSync } from './rm.js';
 export const FACES = ['smile', 'blink', 'happy', 'talk', 'worry', 'surprise', 'angry', 'sad', 'cry', 'star', 'dizzy', 'ouch', 'focus', 'proud', 'eat', 'bored', 'shy', 'wink'], VIEWS = ['a', 't', 'w', 's', 'b'];
 const HEADS = ['idle', 'happy', 'ouch', 'proud', 'sad', 'sleep', 'star', 'surprise', 'think', 'worry'];
 const AVATAR = [...HEADS.map((h) => `head-${h}`), ...['idle', 'happy', 'sleep', 'think'].map((b) => `bust-${b}`), ...['calm', 'happy', 'talk', 'worry'].map((l) => `lie-${l}`), 'icon', 'card', 'slippers'], BASE = [...FACES.map((f) => `base-a-${f}`), ...VIEWS.map((v) => `base-${v}`), 'faces'], NAMES = new Set([...AVATAR, ...BASE]);
@@ -23,7 +24,7 @@ const cleanArt = (a = {}) => ({ faces: FACES.filter((f) => a.faces?.includes(f))
 /** 更新時圖片包成一個檔（web/mika.pack），啟動時展開到 web/mika 再刪掉。只收圖片，檔名固定格式 */
 export function openPack(rootDir) {
   const f = path.join(rootDir, 'web', 'mika.pack'); if (!fs.existsSync(f)) return 0;
-  try { const l = Object.entries(JSON.parse(fs.readFileSync(f, 'utf8'))).filter(([n]) => /^([a-z0-9]{2,12}\/)?[\w-]+\.(webp|png)$/.test(n)); for (const [n, b64] of l) { const b = Buffer.from(String(b64), 'base64'), to = path.join(rootDir, 'web', 'mika', n); if (!EXT.includes(kindOf(b))) continue; fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); } fs.rmSync(f); console.log(`圖片包已展開，共 ${l.length} 張`); return l.length; } catch (e) { console.error('圖片包展開失敗', e.message); return 0; }
+  try { const l = Object.entries(JSON.parse(fs.readFileSync(f, 'utf8'))).filter(([n]) => /^([a-z0-9]{2,12}\/)?[\w-]+\.(webp|png)$/.test(n)); for (const [n, b64] of l) { const b = Buffer.from(String(b64), 'base64'), to = path.join(rootDir, 'web', 'mika', n); if (!EXT.includes(kindOf(b))) continue; fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); } rmSync(f); console.log(`圖片包已展開，共 ${l.length} 張`); return l.length; } catch (e) { console.error('圖片包展開失敗', e.message); return 0; }
 }
 export function createCharacter({ config, dataDir, rootDir }) {
   openPack(rootDir); const root = path.join(dataDir, 'wardrobe'), list = path.join(root, 'list.json'), old = path.join(dataDir, 'character'), at = (dir, n) => EXT.map((e) => path.join(root, dir, `${n}.${e}`)).find((f) => fs.existsSync(f));
@@ -45,10 +46,10 @@ export function createCharacter({ config, dataDir, rootDir }) {
   const say = (c, l) => (l.doll ? describe(l.doll) : [l.about || SETS[l.set || l.from]?.about || c.look, l.over?.wear?.length ? `戴著${wearText(l.over.wear)}` : ''].filter(Boolean).join('，'));
   /** 讓對話裡的外型描述跟著換；真正的個性和名字只有在主人選擇一起換時才動 */
   function sync() { const { c, l } = now(), plain = c.kind === 'mika' && !l.art, note = plain && l.over ? [l.over.wear.length ? `戴著${wearText(l.over.wear)}` : '', l.over.tint ? '衣服換了一個顏色' : ''].filter(Boolean).join('，') : ''; config.set({ character: { custom: !plain, look: plain ? SETS[l.set || l.from]?.about || '' : say(c, l), note, ver: (config.get().character.ver || 0) + 1 } }); }
-  const wipe = (id) => { if (ID.test(id)) fs.rmSync(path.join(root, id), { recursive: true, force: true }); };
+  const wipe = (id) => { if (ID.test(id)) rmSync(path.join(root, id), { recursive: true, force: true }); };
   function write(id, files) {
     const l = Object.entries(files || {}).map(([n, b64]) => { if (!NAMES.has(n)) throw new UserError('圖片名稱不對'); const b = Buffer.from(String(b64), 'base64'), k = kindOf(b); if (!EXT.includes(k)) throw new UserError('圖片格式不對'); if (b.length > 8e6) throw new UserError('圖片太大了'); return [n, k, b]; }); if (!l.length) return;
-    const dir = path.join(root, id); fs.mkdirSync(dir, { recursive: true }); for (const [n, k, b] of l) { for (const e of EXT) if (e !== k) fs.rmSync(path.join(dir, `${n}.${e}`), { force: true }); fs.writeFileSync(path.join(dir, `${n}.${k}`), b); }
+    const dir = path.join(root, id); fs.mkdirSync(dir, { recursive: true }); for (const [n, k, b] of l) { for (const e of EXT) if (e !== k) rmSync(path.join(dir, `${n}.${e}`), { force: true }); fs.writeFileSync(path.join(dir, `${n}.${k}`), b); }
   }
   const cfg = () => config.get();
   const status = () => { const { c, l } = now(); return { who: c.id, look: l.id, soul: W.soul, self: W.self, kind: c.kind, art: artOf(c, l), ver: cfg().character.ver || 0, custom: cfg().character.custom, name: cfg().secretaryName, persona: cfg().persona, background: !!at('stage', 'background'), cast: W.cast.map((x) => ({ id: x.id, kind: x.kind, name: x.name, about: x.about, look: x.look || '', own: x.id !== 'mika' && !CAST.some((k) => k.key === x.id), hasSelf: x.id === W.soul || !!x.self, looks: x.looks.map((y) => ({ id: y.id, name: y.name, ready: isReady(x, y), art: artOf(x, y), from: y.from || '', text: say(x, y), locked: !!y.set })) })) }; };
@@ -76,7 +77,7 @@ export function createCharacter({ config, dataDir, rootDir }) {
       const c = cfg(), p = {}; if ('name' in b) { const n = decent(b.name, '名字'); if (!n || [...n].length > 20) throw new UserError('名字請填 1 到 20 個字'); p.secretaryName = n; } if ('persona' in b) { const t = decent(b.persona, '個性'); if (t.length < 10) throw new UserError('個性至少寫一句話'); p.persona = t; }
       if (p.secretaryName && p.secretaryName !== c.secretaryName) p.persona = (p.persona || c.persona).replaceAll(c.secretaryName, p.secretaryName); const s = W.cast.find((x) => x.id === W.soul); if (s && s.id !== 'mika' && p.secretaryName) s.name = p.secretaryName; if ('look' in b && now().c.kind === 'photo') now().c.look = decent(b.look, '外型描述', 600); config.set(p); save(); sync();
     },
-    room({ image }) { if (!image) { for (const e of EXT) fs.rmSync(path.join(root, 'stage', `background.${e}`), { force: true }); return sync(); } const b = Buffer.from(String(image), 'base64'), k = kindOf(b); if (!EXT.includes(k) || b.length > 8e6) throw new UserError('圖片格式不對或太大'); fs.mkdirSync(path.join(root, 'stage'), { recursive: true }); for (const e of EXT) fs.rmSync(path.join(root, 'stage', `background.${e}`), { force: true }); fs.writeFileSync(path.join(root, 'stage', `background.${k}`), b); sync(); },
+    room({ image }) { if (!image) { for (const e of EXT) rmSync(path.join(root, 'stage', `background.${e}`), { force: true }); return sync(); } const b = Buffer.from(String(image), 'base64'), k = kindOf(b); if (!EXT.includes(k) || b.length > 8e6) throw new UserError('圖片格式不對或太大'); fs.mkdirSync(path.join(root, 'stage'), { recursive: true }); for (const e of EXT) rmSync(path.join(root, 'stage', `background.${e}`), { force: true }); fs.writeFileSync(path.join(root, 'stage', `background.${k}`), b); sync(); },
   };
   /** 手機和對話用：已經準備好的造型 */
   const rack = () => W.cast.flatMap((c) => c.looks.filter((l) => isReady(c, l)).map((l) => ({ c, l })));

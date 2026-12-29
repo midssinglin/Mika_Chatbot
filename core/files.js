@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { UserError, parseCsv, clip, now, ymd, daysAgo, str, opt, pick, params } from './util.js';
+import { rmSync } from './rm.js';
 
 export const FORMATS = { xlsx: ['Excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], csv: ['CSV', 'text/csv; charset=utf-8'], html: ['可列印報告', 'text/html; charset=utf-8'], md: ['Markdown', 'text/markdown; charset=utf-8'], txt: ['文字檔', 'text/plain; charset=utf-8'] };
 
@@ -107,7 +108,7 @@ export function createFiles({ db, dataDir, registry }) {
     dir, tables, image: ({ name, format, data }) => save({ name, format, data, app: 'studio' }),
     list: () => db.all('SELECT * FROM files ORDER BY id DESC LIMIT 200').map(pub),
     get(id) { const f = db.get('SELECT * FROM files WHERE id=?', id); if (!f || !fs.existsSync(full(f))) throw new UserError('找不到這個檔案，可能已經刪除'); return { ...pub(f), path: full(f), mime: IMAGES[f.format] || FORMATS[f.format][1] }; },
-    remove(id) { const f = db.get('SELECT * FROM files WHERE id=?', id); if (f) { fs.rmSync(full(f), { force: true }); db.run('DELETE FROM files WHERE id=?', id); } },
+    remove(id) { const f = db.get('SELECT * FROM files WHERE id=?', id); if (f) { rmSync(full(f), { force: true }); db.run('DELETE FROM files WHERE id=?', id); } },
     /** 內容由模型寫好 */
     write({ name, format, content, priv, app }) {
       if (!FORMATS[format]) throw new UserError('不支援這種格式'); if (!content?.trim()) throw new UserError('內容是空的'); if (content.length > 400000) throw new UserError('內容太長');

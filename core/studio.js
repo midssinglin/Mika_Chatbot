@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { UserError, clip, now, ymd, params, str, int, opt, pick } from './util.js';
+import { rmSync } from './rm.js';
 
 const SHAPES = { square: ['方形', '1024x1024', '1:1'], portrait: ['直式', '1024x1536', '2:3'], landscape: ['橫式', '1536x1024', '3:2'] };
 export const LEWD = /nsfw|\bnudes?\b|\bnaked\b|\btopless\b|\bporn|\bhentai\b|\bsex(y|ual|ually)?\b|\berotic|\blewd\b|\bnipples?\b|\bgenital|\bunderwear\b|\blingerie\b|\bpanties\b|裸|色情|情色|性愛|性感|露點|內衣|內褲|私處|脫光|胸部特寫/i;
@@ -45,7 +46,7 @@ export function createStudio({ db, config, files, home = os.homedir() }) {
     /** 檔案大小連續兩次沒變才算下載完成 */
     collect() {
       if (!hunt) return { active: false, added: [] }; if (Date.now() > hunt.until) { hunt = null; return { active: false, added: [], ended: true }; } const added = [];
-      for (const f of fs.readdirSync(inbox())) { if (hunt.done.has(f) || !/\.(png|jpe?g|webp)$/i.test(f)) continue; const p = path.join(inbox(), f); let s; try { s = fs.statSync(p); } catch { continue; } if (!s.isFile() || s.size < 1000 || s.size > 20e6 || hunt.seen.get(f) !== s.size) { hunt.seen.set(f, s.size); continue; } hunt.done.add(f); try { const buf = fs.readFileSync(p); if (!kindOf(buf)) continue; const k = keep(buf, { title: hunt.title, prompt: hunt.prompt, folder: hunt.folder, via: 'web' }); if (hunt.move) fs.rmSync(p, { force: true }); hunt.got++; added.push({ path: k.path, file: k.file }); } catch (e) { console.error('收圖', e.message); } }
+      for (const f of fs.readdirSync(inbox())) { if (hunt.done.has(f) || !/\.(png|jpe?g|webp)$/i.test(f)) continue; const p = path.join(inbox(), f); let s; try { s = fs.statSync(p); } catch { continue; } if (!s.isFile() || s.size < 1000 || s.size > 20e6 || hunt.seen.get(f) !== s.size) { hunt.seen.set(f, s.size); continue; } hunt.done.add(f); try { const buf = fs.readFileSync(p); if (!kindOf(buf)) continue; const k = keep(buf, { title: hunt.title, prompt: hunt.prompt, folder: hunt.folder, via: 'web' }); if (hunt.move) rmSync(p, { force: true }); hunt.got++; added.push({ path: k.path, file: k.file }); } catch (e) { console.error('收圖', e.message); } }
       return { active: true, added, got: hunt.got };
     },
     tools(run) {
