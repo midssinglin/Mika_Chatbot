@@ -1,7 +1,7 @@
 // 沉浸對話的最後一道整理：一句一句送出，轉成繁體，動作只留第一個，拿掉貼身的動作；出現越界內容就停。
 import { toTrad } from './voice.js';
 import { crude } from './guard.js';
-const TOUCH = /舔|(蹭|貼|靠|倚|趴|坐|躺|窩|鑽|撲|壓|抱|摟|牽|握|搭|親|咬|勾)(著|住|在|進|到|上|近|了|向)?(你|妳|主人|爸爸)的?(?!說)|(你|妳|主人|爸爸)的?(膝|腿|懷|胸|脖|耳|手腕|手臂|肩|臉頰|身上|衣角|掌心|手心)/, wide = (t) => toTrad(t).replace(/\((?=[^()]*[\u4e00-\u9fff])([^()]*)\)/g, '（$1）');
+const TOUCH = /舔|(蹭|貼|靠|倚|趴|坐|躺|窩|鑽|撲|壓|抱|摟|牽|握|搭|親|咬|勾)(著|住|在|進|到|上|近|了|向)?(你|妳|主人|爸爸)的?(?!說)|(你|妳|主人|爸爸)的?(膝|腿|懷|胸|脖|耳|手腕|手臂|肩|臉頰|身上|衣角|掌心|手心)/, wide = (t) => toTrad(t).replace(/[(（]([^()（）]*[\u4e00-\u9fff][^()（）]*)[)）]/g, '（$1）');
 export function polisher(emit, onBad = () => {}) {
   let raw = '', out = '', bad = false, acted = false;
   const put = (t) => { if (!out) t = t.trimStart(); else if (/\n\s*$/.test(out)) t = t.replace(/^\s*\n+/, ''); if (!t) return; out += t; emit(t); };

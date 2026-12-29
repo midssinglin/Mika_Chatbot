@@ -34,6 +34,8 @@ export function react(m, text, M = DEFAULT) {
   for (const r of M.rules) { const x = r.words.find((y) => low.includes(y.toLowerCase())); if (x) { add(r.add); why.push(r.why); hits.push({ why: r.why, word: x, add: r.add }); } }
   if (feelOf(text)?.feel === 'joy' && !hits.some((h) => h.add.joy > 0)) { add({ joy: 14 }); why.push('主人有開心的事'); hits.push({ why: '主人有開心的事', word: '自動判斷', add: { joy: 14 } }); }
   if (heard(text) === 'comfort') { add({ care: 50, play: -20, joy: -4 }); why.push('主人看起來累了或心情不好'); hits.push({ why: '主人看起來累了或心情不好', word: '自動判斷', add: { care: 50 } }); }
+  // 擔心不會無限累加；主人聊開了就慢慢放下，有好事放得更快
+  const c = M.attrs.find((a) => a.key === 'care'); if (c && out.care > c.base) out.care = heard(text) === 'comfort' ? Math.min(out.care, 78) : Math.max(c.base, out.care - (feelOf(text)?.feel === 'joy' || ['praise', 'play', 'hello'].includes(heard(text)) || /不想(再)?(聊|講|談|說|提)|換個話題/.test(text) ? 34 : 14));
   add(Object.fromEntries(M.attrs.filter((a) => a.talk).map((a) => [a.key, a.talk]))); return { m: out, why, hits };
 }
 /** 檢查主人改過的設定。unfit：不接受的詞 */

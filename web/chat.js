@@ -13,14 +13,14 @@ async function shrink(file) {
 }
 
 export function createChat(root, { state, reload, go }) {
-  let threadId = null, busy = null, files = [], seq = 0, seen = 0;
+  let threadId = null, busy = null, files = [], seq = 0, seen = 0, next = false;
   const face = h('span.face'), who = h('b'), sub = h('small'), msgs = h('div.msgs', { 'aria-live': 'polite' }), chips = h('div.files'), model = h('select', { 'aria-label': '選擇模型' });
   const input = h('textarea', { placeholder: `跟${sec()}說話，或把檔案拖進來`, 'aria-label': '訊息', rows: 2 }), sendBtn = h('button.btn.primary', { type: 'button', onClick: () => (busy ? api('/api/chat/stop', { id: busy.id }) : send()) }, '送出');
   const moods = moodBar(), sceneBtn = h('button.btn.quiet', { type: 'button', title: '心情會隨對話變化，並傳你準備的圖片', onClick: act(async () => { const on = !state().config.scene?.on; await api('/api/scene', { on }); await reload(); paintScene(); toast(on ? '沉浸對話開始' : '沉浸對話結束'); if (location.hash === '#settings') go('settings'); }) }, '沉浸');
   const paintScene = () => { const s = state().config.scene; sceneBtn.hidden = !s; sceneBtn.classList.toggle('on', !!s?.on); sceneBtn.setAttribute('aria-pressed', !!s?.on); moods.load(!!s?.on); };
   root.append(h('div.chat-head', face, h('div.who', who, sub), btn('新對話', () => open(null), 'quiet'), btn('紀錄', history, 'quiet')), msgs,
     h('div.composer', h('div.box', chips, input, h('div.tools', btn('附檔', async () => { const f = await pickFile('image/*,.pdf,.csv,.txt,.md,.json,.xml'); if (f) await addFile(f); }, 'quiet'), sceneBtn, model, h('span.push'), sendBtn))));
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!busy) send(); } });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });
   input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(200, input.scrollHeight) + 'px'; });
   input.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); f.forEach((x) => act(addFile)(x)); } });
   for (const ev of ['dragover', 'dragleave', 'drop']) root.addEventListener(ev, (e) => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); root.classList.toggle('drop', ev === 'dragover'); if (ev === 'drop') [...e.dataTransfer.files].forEach((x) => addFile(x).catch((er) => toast(er.message, true))); });
@@ -46,7 +46,7 @@ export function createChat(root, { state, reload, go }) {
 
   /** 打開一段舊對話，或 null 開新的。正在回答的那段會在背景繼續做完 */
   async function open(tid) {
-    const me = ++seq; busy = null; sendBtn.textContent = '送出'; threadId = null;
+    const me = ++seq; busy = null; next = false; sendBtn.textContent = '送出'; threadId = null;
     let t = null; if (tid) { t = await api('/api/thread?id=' + tid); if (me !== seq) return; threadId = t.id; } store.set('thread', threadId || ''); store.set('threadAt', new Date().toISOString()); seen = Math.max(0, ...(t?.messages || []).filter((m) => m.via).map((m) => m.id));
     mood('idle'); paintHead(); paintModels(); msgs.replaceChildren(); if (!t) { welcome(); return; }
     const titles = {}, errs = {}; for (const m of t.messages) for (const r of m.results || []) errs[r.id] = r.error;
@@ -78,7 +78,7 @@ export function createChat(root, { state, reload, go }) {
 
 
   async function send(textIn) {
-    const typed = (textIn ?? input.value).trim(), att = files; if ((!typed && !att.length) || busy) return null;
+    const typed = (textIn ?? input.value).trim(), att = files; if (busy && textIn === undefined && typed) { next = true; sub.textContent = '說完就送出你這句'; return null; } if ((!typed && !att.length) || busy) return null;
     const images = att.filter((f) => f.data), text = [typed, ...att.filter((f) => f.text).map((f) => `【附件 ${f.name}】\n${f.text}`)].filter(Boolean).join('\n\n');
     if (!threadId) msgs.replaceChildren();
     msgs.append(userBubble({ text: typed || (images.length ? '' : att.map((f) => f.name).join('、')), images: images.map((i) => `data:${i.type};base64,${i.data}`) }));
@@ -105,7 +105,7 @@ export function createChat(root, { state, reload, go }) {
       const rd = r.body.getReader(), dec = new TextDecoder(); let b = '';
       for (;;) { const { done, value } = await rd.read(); if (done) break; b += dec.decode(value, { stream: true }); let i; while ((i = b.indexOf('\n\n')) >= 0) { const l = b.slice(0, i); b = b.slice(i + 2); if (l.startsWith('data:')) on(JSON.parse(l.slice(5))); } }
     } catch (e) { fail = e.message === 'Failed to fetch' ? '連不上 Mika_Chatbot，請確認它還在執行。' : e.message; if (me === seq) { mood('worry'); tell('fail', { text: fail }); msgs.append(h('div.msg.fail', fail)); } else toast(fail, true); }
-    finally { wait.remove(); if (busy === mine) { busy = null; sendBtn.textContent = '送出'; } if (me === seq) bottom(true); else if (!fail) toast('剛才那題答好了，在「紀錄」裡'); }
+    finally { wait.remove(); if (busy === mine) { busy = null; sendBtn.textContent = '送出'; } if (me === seq) { bottom(true); const go = next && !fail; next = false; if (go) setTimeout(() => { if (!busy) send(); }, 400); } else if (!fail) toast('剛才那題答好了，在「紀錄」裡'); }
     return { text: all, fail };
   }
 

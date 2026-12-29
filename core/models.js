@@ -128,7 +128,7 @@ async function ollama({ cfg, model, system, messages, tools, noTools, signal, on
   if (!model) throw new UserError('還沒有選本地模型。請先安裝 Ollama 並下載模型，再到「設定」選擇。');
   let r;
   try {
-    r = await fetch(new URL('/api/chat', cfg.ollamaUrl), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: true, keep_alive: '20m', ...(cfg.ollamaThink || chatty ? {} : { think: false }), messages: toOllama(messages, system), options: { num_ctx: chatty || cfg.ollamaCtx, ...(chatty ? { num_predict: 500, repeat_penalty: 1.15 } : vivid ? { temperature: .8, top_p: .92, repeat_penalty: 1.08, num_predict: 900 } : {}) }, ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })) } : {}) }) });
+    r = await fetch(new URL('/api/chat', cfg.ollamaUrl), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: true, keep_alive: '20m', ...(cfg.ollamaThink || chatty ? {} : { think: false }), messages: toOllama(messages, system), options: { num_ctx: chatty || cfg.ollamaCtx, ...(chatty ? { num_predict: 500, repeat_penalty: 1.15 } : vivid ? { temperature: .75, top_p: .9, repeat_penalty: 1.05, num_predict: 900 } : {}) }, ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })) } : {}) }) });
   } catch (e) { if (signal?.aborted) throw e; throw new UserError('連不上 Ollama，請確認它有在執行。'); }
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
