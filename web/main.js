@@ -9,7 +9,9 @@ import { character, prepare } from './character.js';
 import { roomArt, partOf } from './room.js';
 const { h, api, toast, btn } = ui, $ = (id) => document.getElementById(id), PAGES = { character: ['換角色', character], settings: ['設定', settings], jobs: ['提醒與任務', jobs], memories: ['記得的事', memories], studio: ['畫圖', studio], files: ['檔案', files], inbox: ['收件匣', inbox] };
 let S, chat, pet, page = '', turn = 0, sky = '';
-const reload = async () => { S = await api('/api/state'); ui.setSec(S.config.secretaryName); setVer(S.character.ver); paint(); };
+/** 剛更新、程式還沒重新啟動時，舊的後端不認得衣櫃；先用原本的造型，才進得了設定頁按重新啟動 */
+const whole = (s) => { if (!s.character?.art) s.character = { ver: 0, ...s.character, art: { id: 'base', kind: 'mika', set: 'base' } }; return s; };
+const reload = async () => { S = whole(await api('/api/state')); ui.setSec(S.config.secretaryName); setVer(S.character.ver); paint(); };
 const go = (p) => { if (location.hash.slice(1) === p) render(p); else location.hash = p; };
 
 function paintRoom() { const own = S.character.background, k = own ? `own${S.character.ver}` : partOf(); if (k === sky) return; sky = k; $('room').replaceChildren(own ? h('img', { src: `/mika/background.webp?v=${S.character.ver}`, alt: '' }) : h('div', { svg: roomArt() })); }
@@ -27,13 +29,13 @@ async function restage(fresh = true) { await reload(); pet?.close(); pet = creat
 function showPic(s) { const el = $('cg'); el.replaceChildren(h('button', { type: 'button', 'aria-label': '收起圖片', onClick: () => { el.hidden = true; } }, h('img', { src: `/api/scene/pic?id=${s.pic}`, alt: s.cat || '', onError: () => { el.hidden = true; } }))); el.hidden = false; }
 
 async function begin() {
-  S = await api('/api/state'); ui.setSec(S.config.secretaryName); setVer(S.character.ver); chat = createChat($('chat'), { state: () => S, reload, go }); paint(); pet = createPet({ go, chat, character: S.character });
+  S = whole(await api('/api/state')); ui.setSec(S.config.secretaryName); setVer(S.character.ver); chat = createChat($('chat'), { state: () => S, reload, go }); paint(); pet = createPet({ go, chat, character: S.character });
   $('chat').addEventListener('click', (e) => { if (e.target.closest('.face') && !pet.pref.on) pet.set({ on: true }); }); $('sheet-x').onclick = () => go(''); $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) go(''); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (!$('cg').hidden) $('cg').hidden = true; else if (page) go(''); } }); addEventListener('mika', (e) => { if (e.detail.type === 'pic') showPic(e.detail.pic); if (e.detail.type === 'user') $('cg').hidden = true; });
   // 選完或點到別處，「更多」就收起來
   addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.more[open]')) if (!e.target.closest?.('summary') && (!d.contains(e.target) || e.target.closest('button'))) d.open = false; });
   addEventListener('hashchange', () => render(decodeURIComponent(location.hash.slice(1)))); await render(decodeURIComponent(location.hash.slice(1))); chat.start(); setTimeout(() => prepare(() => document.hidden || !!page).catch(() => {}), 9000); // 有空時先把還沒做的頭像做好，手機才換得到
-  setInterval(async () => { if (document.hidden) return; try { const n = await api('/api/state', undefined, false, { idle: true }), d = n.unread !== S.unread || ['telegram', 'discord'].some((k) => n.phones[k].state !== S.phones[k].state || n.config[k].paired !== S.config[k].paired); if (n.remind && n.remind.id !== S.remind?.id) { pet?.remind(n.remind); if (!pet?.pref.on) toast(`提醒：${n.remind.body}`); } else if (n.unread > S.unread) pet?.news(n.unread); const worn = n.character.ver !== S.character.ver; S = n; if (worn) await restage(); chat.sync(); paintRoom(); if (d) { paint(); if (page === 'settings' && !$('page').contains(document.activeElement)) render('settings'); } } catch { /* 下次再試 */ } }, 10000);
+  setInterval(async () => { if (document.hidden) return; try { const n = whole(await api('/api/state', undefined, false, { idle: true })), d = n.unread !== S.unread || ['telegram', 'discord'].some((k) => n.phones[k].state !== S.phones[k].state || n.config[k].paired !== S.config[k].paired); if (n.remind && n.remind.id !== S.remind?.id) { pet?.remind(n.remind); if (!pet?.pref.on) toast(`提醒：${n.remind.body}`); } else if (n.unread > S.unread) pet?.news(n.unread); const worn = n.character.ver !== S.character.ver; S = n; if (worn) await restage(); chat.sync(); paintRoom(); if (d) { paint(); if (page === 'settings' && !$('page').contains(document.activeElement)) render('settings'); } } catch { /* 下次再試 */ } }, 10000);
   let last = Date.now(); const touch = () => { if (S.safety.lock.enabled && Date.now() - last > 60e3) { last = Date.now(); api('/api/lock/touch', {}).catch(() => {}); } }; for (const e of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(e, touch, { passive: true });
 }
 let shut = false;
