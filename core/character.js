@@ -5,7 +5,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { UserError } from './util.js';
 import { kindOf, LEWD } from './studio.js';
-import { CAST, OPT, WEAR, tidy, describe, wearText, tagsOf } from '../web/doll.js';
+import { OPT, WEAR, tidy, describe, wearText, tagsOf } from '../web/doll.js';
 import { rmSync } from './rm.js';
 export const FACES = ['smile', 'blink', 'happy', 'talk', 'worry', 'surprise', 'angry', 'sad', 'cry', 'star', 'dizzy', 'ouch', 'focus', 'proud', 'eat', 'bored', 'shy', 'wink'], VIEWS = ['a', 't', 'w', 's', 'b'];
 const HEADS = ['idle', 'happy', 'ouch', 'proud', 'sad', 'sleep', 'star', 'surprise', 'think', 'worry'];
@@ -28,7 +28,7 @@ export function openPack(rootDir) {
 }
 export function createCharacter({ config, dataDir, rootDir }) {
   openPack(rootDir); const root = path.join(dataDir, 'wardrobe'), list = path.join(root, 'list.json'), old = path.join(dataDir, 'character'), at = (dir, n) => EXT.map((e) => path.join(root, dir, `${n}.${e}`)).find((f) => fs.existsSync(f));
-  const seed = () => ({ v: 1, who: 'mika', look: 'base', soul: 'mika', self: true, cast: [{ id: 'mika', kind: 'mika', name: 'Mika', about: '內建的角色', looks: setLooks() }, ...CAST.map((c) => ({ id: c.key, kind: 'doll', name: c.name, about: c.about, self: { name: c.name, persona: c.persona }, looks: c.looks.map((l, i) => ({ id: `${c.key}${i + 1}`, name: l.name, doll: tidy(l.doll) })) }))] });
+  const seed = () => ({ v: 1, who: 'mika', look: 'base', soul: 'mika', self: true, cast: [{ id: 'mika', kind: 'mika', name: 'Mika', about: '內建的角色', looks: setLooks() }] });
   let W; const save = () => { fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(list + '.tmp', JSON.stringify(W, null, 1)); fs.renameSync(list + '.tmp', list); };
   try { W = JSON.parse(fs.readFileSync(list, 'utf8')); if (!Array.isArray(W.cast) || !W.cast.some((c) => c.id === 'mika')) throw new Error('內容不完整'); } catch (e) { if (e.code !== 'ENOENT') { fs.copyFileSync(list, list + '.broken'); console.error('衣櫃清單讀不懂，已另存為 list.json.broken', e.message); } W = seed(); bring(); }
   { const m = W.cast.find((c) => c.id === 'mika'); m.looks = [...setLooks(), ...m.looks.filter((l) => !SETS[l.id])]; } // 更新版本時補上新的內建造型
@@ -52,7 +52,7 @@ export function createCharacter({ config, dataDir, rootDir }) {
     const dir = path.join(root, id); fs.mkdirSync(dir, { recursive: true }); for (const [n, k, b] of l) { for (const e of EXT) if (e !== k) rmSync(path.join(dir, `${n}.${e}`), { force: true }); fs.writeFileSync(path.join(dir, `${n}.${k}`), b); }
   }
   const cfg = () => config.get();
-  const status = () => { const { c, l } = now(); return { who: c.id, look: l.id, soul: W.soul, self: W.self, kind: c.kind, art: artOf(c, l), ver: cfg().character.ver || 0, custom: cfg().character.custom, name: cfg().secretaryName, persona: cfg().persona, background: !!at('stage', 'background'), cast: W.cast.map((x) => ({ id: x.id, kind: x.kind, name: x.name, about: x.about, look: x.look || '', own: x.id !== 'mika' && !CAST.some((k) => k.key === x.id), hasSelf: x.id === W.soul || !!x.self, looks: x.looks.map((y) => ({ id: y.id, name: y.name, ready: isReady(x, y), art: artOf(x, y), from: y.from || '', text: say(x, y), locked: !!y.set })) })) }; };
+  const status = () => { const { c, l } = now(); return { who: c.id, look: l.id, soul: W.soul, self: W.self, kind: c.kind, art: artOf(c, l), ver: cfg().character.ver || 0, custom: cfg().character.custom, name: cfg().secretaryName, persona: cfg().persona, background: !!at('stage', 'background'), cast: W.cast.map((x) => ({ id: x.id, kind: x.kind, name: x.name, about: x.about, look: x.look || '', own: x.id !== 'mika', hasSelf: x.id === W.soul || !!x.self, looks: x.looks.map((y) => ({ id: y.id, name: y.name, ready: isReady(x, y), art: artOf(x, y), from: y.from || '', text: say(x, y), locked: !!y.set })) })) }; };
   const DO = {
     /** 換上一套造型；self：名字和個性也一起換。離開的角色會記住原本的名字和個性，換回來就還原 */
     wear({ who, look, self }) {
@@ -71,7 +71,7 @@ export function createCharacter({ config, dataDir, rootDir }) {
     },
     drop({ who, look }) { const c = whoOf(who), l = lookIn(c, look); if (l.set) throw new UserError('內建的造型不能刪'); if (c.looks.length < 2) throw new UserError('至少要留一套造型'); const gone = [l.id, ...c.looks.filter((x) => x.from === l.id).map((x) => x.id)]; if (c.looks.every((x) => gone.includes(x.id))) throw new UserError('至少要留一套造型'); c.looks = c.looks.filter((x) => !gone.includes(x.id)); gone.forEach(wipe); if (gone.includes(W.look)) W.look = (c.looks.find((x) => isReady(c, x)) || c.looks[0]).id; save(); sync(); },
     add({ name, kind, about, look, doll, persona }) { if (W.cast.length >= 30) throw new UserError('最多 30 個角色'); if (!['doll', 'photo'].includes(kind)) throw new UserError('沒有這種角色'); const n = decent(name, '名字', 20); if (!n) throw new UserError('請幫角色取個名字'); const p = decent(persona, '個性', 8000), c = { id: newId(), kind, name: n, about: decent(about, '介紹', 60), look: decent(look, '外型描述', 600), looks: kind === 'doll' ? [{ id: newId(), name: '日常', doll: tidy(doll) }] : [], ...(p.length >= 10 ? { self: { name: n, persona: p } } : {}) }; W.cast.push(c); if (kind === 'doll') save(); return { id: c.id, look: c.looks[0]?.id }; },
-    dropWho({ who }) { const c = whoOf(who); if (c.id === 'mika' || CAST.some((k) => k.key === c.id)) throw new UserError('內建的角色不能刪'); if (W.who === c.id || W.soul === c.id) DO.wear({ who: 'mika', self: W.soul === c.id ? true : undefined }); W.cast = W.cast.filter((x) => x !== c); c.looks.forEach((l) => wipe(l.id)); save(); },
+    dropWho({ who }) { const c = whoOf(who); if (c.id === 'mika') throw new UserError('內建的角色不能刪'); const keep = W.self; if (W.who === c.id || W.soul === c.id) DO.wear({ who: 'mika', self: W.soul === c.id ? true : undefined }); W.self = keep; W.cast = W.cast.filter((x) => x !== c); c.looks.forEach((l) => wipe(l.id)); save(); },
     /** 改名時，個性裡的舊名字一起換掉，不然會以為自己還是原來那個 */
     info(b) {
       const c = cfg(), p = {}; if ('name' in b) { const n = decent(b.name, '名字'); if (!n || [...n].length > 20) throw new UserError('名字請填 1 到 20 個字'); p.secretaryName = n; } if ('persona' in b) { const t = decent(b.persona, '個性'); if (t.length < 10) throw new UserError('個性至少寫一句話'); p.persona = t; }
@@ -79,6 +79,8 @@ export function createCharacter({ config, dataDir, rootDir }) {
     },
     room({ image }) { if (!image) { for (const e of EXT) rmSync(path.join(root, 'stage', `background.${e}`), { force: true }); return sync(); } const b = Buffer.from(String(image), 'base64'), k = kindOf(b); if (!EXT.includes(k) || b.length > 8e6) throw new UserError('圖片格式不對或太大'); fs.mkdirSync(path.join(root, 'stage'), { recursive: true }); for (const e of EXT) rmSync(path.join(root, 'stage', `background.${e}`), { force: true }); fs.writeFileSync(path.join(root, 'stage', `background.${k}`), b); sync(); },
   };
+  // 0.3.0 附的三個角色已經拿掉；正在用的話先換回 Mika，名字和個性一起還原
+  for (const who of ['hehe', 'ache', 'yaoyao']) if (W.cast.some((c) => c.id === who)) DO.dropWho({ who });
   /** 手機和對話用：已經準備好的造型 */
   const rack = () => W.cast.flatMap((c) => c.looks.filter((l) => isReady(c, l)).map((l) => ({ c, l })));
   const menu = () => { const { l } = now(); return `衣櫃裡有這些，點一下就換上：\n\n${rack().map((x, i) => `/l${i + 1} ${x.c.name}・${x.l.name}${x.l.id === l.id ? ' ← 現在' : ''}`).join('\n')}\n\n名字和個性${W.self ? '會跟著角色一起換' : '不會跟著換'}。要做新造型，請到電腦的「換角色」。`; };

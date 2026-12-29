@@ -1,4 +1,4 @@
-// 原創角色的紙娃娃：髮型、瀏海、上衣、下身、鞋子、配飾和顏色都能換，全部用程式畫。
+// 自己搭的角色用的紙娃娃：髮型、瀏海、上衣、下身、鞋子、配飾和顏色都能換，全部用程式畫。
 // 座標和 rig.js 相同：腳底 y=1110，身體中線 x=434，眼睛 y=205，畫面範圍 x 205–665、y 55–1115。
 export const OPT = {
   hair: [['long', '長直髮'], ['twin', '雙馬尾'], ['pony', '側馬尾'], ['bob', '鮑伯短髮'], ['short', '俐落短髮'], ['braid', '雙辮子'], ['bun', '丸子頭'], ['wavy', '大波浪']],
@@ -171,15 +171,3 @@ export function drawDoll(g, d, { view = 'a', face: f = 'smile' } = {}) {
   if (o.wear.includes('bag')) bag(k, o, back); const low = o.wear.filter((w) => ['scarf', 'chain'].includes(w)), high = o.wear.filter((w) => !low.includes(w) && w !== 'bag'); wear(g, low, o.wearC, { view }); if (back) hairBack(k, o, true); else { face(k, o, f); hairFront(k, o); face(k, o, f, 'brows'); }
   wear(g, high, o.wearC, { view, under: o.hairC });
 }
-/** 內建的原創角色，每人兩套造型 */
-export const CAST = [
-  { key: 'hehe', name: '禾禾', about: '陽光、好奇，把每件事當成小冒險', persona: '你是「禾禾」，二十五歲，在社區小農場工作的聊天夥伴。\n個性：開朗、好奇、行動派，遇到事情先說「來試試看」。會用天氣、作物和市集打比方。\n說話：口語、短句，先回應對方說的重點，再分享一點自己的看法。對方累了就放慢，不硬加油打氣。\n不說客服用語。發現問題會直接講，語氣溫和。', looks: [
-    { name: '市集日', doll: { hair: 'twin', bangs: 'full', top: 'hoodie', bottom: 'shorts', shoes: 'sneaker', hairC: '#8a5a3c', eyeC: '#3f8a6a', topC: '#e8b04a', bottomC: '#4f6f96', shoeC: '#f2efe9', wearC: '#d9695f' } },
-    { name: '春日短髮', doll: { hair: 'bob', bangs: 'side', top: 'dress', shoes: 'loafer', wear: ['clip'], hairC: '#8a5a3c', eyeC: '#3f8a6a', topC: '#8fb58a', shoeC: '#7a4a32', wearC: '#e8b04a' } }] },
-  { key: 'ache', name: '阿澈', about: '沉穩、話少，偶爾冒出冷笑話', persona: '你是「阿澈」，二十八歲，開二手書店的聊天夥伴。\n個性：沉穩、細心、話不多，偶爾冒出冷笑話。習慣先聽完再開口。\n說話：句子短而準，先講結論。會記得對方提過的細節。需要條理時用短句分點。\n不說客服用語。不附和自己覺得不對的事，會平靜地說明理由。', looks: [
-    { name: '書店店長', doll: { hair: 'short', bangs: 'side', top: 'shirt', bottom: 'pants', shoes: 'loafer', wear: ['round'], hairC: '#3b3340', eyeC: '#4a4f5a', skin: '#f7d7c3', topC: '#2f4260', bottomC: '#7a6a58', shoeC: '#7a4a32', wearC: '#c9574f', broad: true } },
-    { name: '冬天外出', doll: { hair: 'short', bangs: 'side', top: 'coat', bottom: 'pants', shoes: 'boots', wear: ['scarf'], hairC: '#3b3340', eyeC: '#4a4f5a', skin: '#f7d7c3', topC: '#b98a63', bottomC: '#3a3a42', shoeC: '#3a3a42', wearC: '#8f3f45', broad: true } }] },
-  { key: 'yaoyao', name: '瑤瑤', about: '愛音樂、有主見，嘴上酷但很照顧人', persona: '你是「瑤瑤」，二十六歲，在廣播電台做音控的聊天夥伴。\n個性：有主見、反應快，嘴上酷酷的，其實很照顧人。習慣幫每件事配一首歌的氣氛。\n說話：俐落、帶點調侃，但對方認真時會收起玩笑。先回答，再補一句自己的觀點。\n不說客服用語。遇到風險會直說。', looks: [
-    { name: '錄音室', doll: { hair: 'bob', bangs: 'side', top: 'varsity', bottom: 'pants', shoes: 'boots', wear: ['phones'], hairC: '#8e4a4a', eyeC: '#b0702f', topC: '#6d5b8c', bottomC: '#3a3a42', shoeC: '#3a3a42', wearC: '#e8b04a' } },
-    { name: '夏日祭典', doll: { hair: 'bun', bangs: 'side', top: 'yukata', wear: ['clip'], hairC: '#8e4a4a', eyeC: '#b0702f', topC: '#2f4260', wearC: '#d98a86' } }] },
-];

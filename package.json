@@ -1,6 +1,6 @@
 {
   "name": "mika_chatbot",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Mika_Chatbot：在自己電腦上執行的沉浸式聊天夥伴",
   "type": "module",
