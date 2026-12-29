@@ -20,8 +20,13 @@ const cleanOver = (o = {}) => ({ wear: tidy({ wear: o.wear }).wear.filter((w) =>
 const spot = (p, d) => ({ x: num(p?.x, 205, 665, d.x), y: num(p?.y, 55, 700, d.y), s: num(p?.s, .4, 2.5, d.s) });
 const cleanArt = (a = {}) => ({ faces: FACES.filter((f) => a.faces?.includes(f)), views: VIEWS.filter((v) => a.views?.includes(v)), atlas: !!a.atlas, limbs: !!a.limbs, at: spot(a.at, { x: 434, y: 205, s: 1 }), neck: spot(a.neck, { x: 434, y: 292, s: 1 }) });
 
+/** 更新時圖片包成一個檔（web/mika.pack），啟動時展開到 web/mika 再刪掉。只收圖片，檔名固定格式 */
+export function openPack(rootDir) {
+  const f = path.join(rootDir, 'web', 'mika.pack'); if (!fs.existsSync(f)) return 0;
+  try { const l = Object.entries(JSON.parse(fs.readFileSync(f, 'utf8'))).filter(([n]) => /^([a-z0-9]{2,12}\/)?[\w-]+\.(webp|png)$/.test(n)); for (const [n, b64] of l) { const b = Buffer.from(String(b64), 'base64'), to = path.join(rootDir, 'web', 'mika', n); if (!EXT.includes(kindOf(b))) continue; fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b); } fs.rmSync(f); console.log(`圖片包已展開，共 ${l.length} 張`); return l.length; } catch (e) { console.error('圖片包展開失敗', e.message); return 0; }
+}
 export function createCharacter({ config, dataDir, rootDir }) {
-  const root = path.join(dataDir, 'wardrobe'), list = path.join(root, 'list.json'), old = path.join(dataDir, 'character'), at = (dir, n) => EXT.map((e) => path.join(root, dir, `${n}.${e}`)).find((f) => fs.existsSync(f));
+  openPack(rootDir); const root = path.join(dataDir, 'wardrobe'), list = path.join(root, 'list.json'), old = path.join(dataDir, 'character'), at = (dir, n) => EXT.map((e) => path.join(root, dir, `${n}.${e}`)).find((f) => fs.existsSync(f));
   const seed = () => ({ v: 1, who: 'mika', look: 'base', soul: 'mika', self: true, cast: [{ id: 'mika', kind: 'mika', name: 'Mika', about: '內建的角色', looks: setLooks() }, ...CAST.map((c) => ({ id: c.key, kind: 'doll', name: c.name, about: c.about, self: { name: c.name, persona: c.persona }, looks: c.looks.map((l, i) => ({ id: `${c.key}${i + 1}`, name: l.name, doll: tidy(l.doll) })) }))] });
   let W; const save = () => { fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(list + '.tmp', JSON.stringify(W, null, 1)); fs.renameSync(list + '.tmp', list); };
   try { W = JSON.parse(fs.readFileSync(list, 'utf8')); if (!Array.isArray(W.cast) || !W.cast.some((c) => c.id === 'mika')) throw new Error('內容不完整'); } catch (e) { if (e.code !== 'ENOENT') { fs.copyFileSync(list, list + '.broken'); console.error('衣櫃清單讀不懂，已另存為 list.json.broken', e.message); } W = seed(); bring(); }
