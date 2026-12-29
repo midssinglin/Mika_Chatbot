@@ -13,6 +13,8 @@ const SAY = {
   ball: ['球！給我給我！', '準備好了，丟過來！'], hold: ['快丟快丟！', '我看到你要丟了。'], hit: ['痛……才怪，再來！', '這球太快了吧！'], tired: ['呼，先休息一下。'], five: ['耶！合作愉快。', '啪！手感很好。'], miss: ['手舉好久耶。'], comfort: ['先坐一下，我陪你。', '今天先做到這裡也可以。'], praise: ['嘿嘿，再說一次？', '那當然，也不看看我是誰。'], long: ['這題有點繞，我再找找。', '還在跑，沒有偷懶喔。'], shy: ['欸、突然這樣說……', '等、等一下，我先躲一下。', '不要看我，我在忙著開心。'], shy2: ['嘿嘿……嘿嘿嘿。', '（偷笑中，請稍候）'], shy3: ['咳，我下次也會做得這麼好！', '好，再來一件，我現在電力全滿！'],
   crunch: ['喀滋。', '喀滋喀滋……', '（四處張望）'], caught: ['我、我沒有在吃喔！', '這塊餅乾……是證物！'], share: ['……好啦，分你一半。', '被看到就要分，這是規矩。'], reading: ['噗。', '這頁太好笑了……', '再一頁就好。'], caught2: ['我在查資料！真的！', '這、這是參考資料！'], back: ['看完這頁了，我去巡邏！', '好，休息結束，要做什麼？'],
   peek: ['盯——', '', '嗯，還在忙。我只是路過。'], found: ['哇，被發現了！', '你看到我啦！'], knock: ['叩叩，有人在嗎？', '叩叩，玻璃好乾淨喔。'], knock2: ['沒事，我就看看你在做什麼。', '不急，忙完再找我。'], again: ['你忙完啦！', '來了來了！要做什麼？'],
+  new: ['換好了，好看嗎？', '怎麼樣？轉一圈給你看。', '今天是這一套！'], maidnew: ['女僕小隊上工！要先喝茶嗎？', '圍裙綁好了，今天歸我照顧你。'], twinnew: ['雙馬尾！甩起來很有份量喔。', '兩邊綁得一樣高吧？我量過的。'], bobnew: ['剪短了，脖子涼涼的。', '輕好多！搖頭完全沒有聲音。'],
+  tea: ['請用茶，小心燙。', '今天是蜂蜜紅茶，糖放一顆。', '端茶任務完成，一滴都沒灑！'], dust: ['這裡擦亮亮……', '巡邏兼打掃，很有效率吧。', '灰塵退散！'], tail: ['呀！那是方向盤，不可以轉。', '甩到你的話不負責喔！', '左邊右邊，雷達啟動。'], bobhair: ['短短的，一撥就回來了。', '嘿，很順吧？', '脖子會癢啦。'], wink: ['收到。', '交給我。', '這是我們的暗號。'],
   dance: ['音樂在我腦袋裡，你聽不到。'],
 };
 /** 自己的角色沒有小狗、蝴蝶結和拖鞋，跳過提到這些的台詞 */
@@ -35,10 +37,10 @@ const BED = `<svg viewBox="0 0 600 360" aria-hidden="true"><ellipse cx="300" cy=
 <path d="M22 280c14 44 116 54 278 54s264-10 278-54c4 48-88 70-278 70S18 328 22 280z" fill="#f3b7c5"/><image href="/mika/slippers.webp" x="8" y="292" width="140" height="66"/></svg>`;
 const DREAMS = [['cookie', 'cookie', 'heart'], ['ball', 'dog', 'star'], ['bone', 'dog', 'heart'], ['moon', 'star', 'note'], ['ball', 'ball', 'sweat'], ['book', 'zzz', 'moon'], ['dog', 'dog', 'dog']];
 
-export function createPet({ go, chat, character }) {
-  const own = character?.custom ? { faces: character.faces, ver: character.ver } : null, stage = document.getElementById('stage'); plainTalk = !!own;
+export function createPet({ go, chat, character, fresh }) {
+  const look = character.art, own = look.kind !== 'mika', suit = own ? '' : look.set || 'base', ver = character.ver, plush = suit === 'base', stage = document.getElementById('stage'); plainTalk = !!own;
   const KEY = 'mikachat-pet', pref = { on: true, walk: true, size: 'l', at: .5, best: 0, ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })() }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch { /* 存不了就用預設 */ } };
-  const canvas = h('canvas.pet-canvas'), body = h('button.pet-body', { type: 'button', 'aria-label': `${sec().trim()}，按一下和她互動` }), bed = h('div.pet-bed', { hidden: true, svg: own ? BED.replace(/<image href="\/mika\/slippers[^>]*>/, '').replace('lie-calm.webp', `lie-calm.webp?v=${own.ver}`) : BED, onClick: () => wakeUp() }), shade = h('span.pet-shade'), bubble = h('div.pet-bubble', { role: 'status', hidden: true }), emo = h('div.pet-emo', { hidden: true, 'aria-hidden': 'true' }), dream = h('div.pet-dream', { hidden: true, 'aria-hidden': 'true' }), menu = h('div.pet-menu'), pet = h('div.pet', shade, canvas, bed, body, emo, dream, menu, bubble), toy = h('button.pet-ball', { type: 'button', 'aria-label': '球，抓起來丟', hidden: true, svg: icon('ball', 40) }), room = h('div.pet-room', pet, toy);
+  const canvas = h('canvas.pet-canvas'), body = h('button.pet-body', { type: 'button', 'aria-label': `${sec().trim()}，按一下和她互動` }), bed = h('div.pet-bed', { hidden: true, svg: own ? BED.replace(/<image href="\/mika\/slippers[^>]*>/, '').replace('lie-calm.webp', `lie-calm.webp?v=${ver}`) : BED.replace('lie-calm.webp', `lie-calm.webp?v=${ver}`).replace('slippers.webp', `slippers.webp?v=${ver}`), onClick: () => wakeUp() }), shade = h('span.pet-shade'), bubble = h('div.pet-bubble', { role: 'status', hidden: true }), emo = h('div.pet-emo', { hidden: true, 'aria-hidden': 'true' }), dream = h('div.pet-dream', { hidden: true, 'aria-hidden': 'true' }), menu = h('div.pet-menu'), pet = h('div.pet', shade, canvas, bed, body, emo, dream, menu, bubble), toy = h('button.pet-ball', { type: 'button', 'aria-label': '球，抓起來丟', hidden: true, svg: icon('ball', 40) }), room = h('div.pet-room', pet, toy);
   let rig = null, pip = null, H = 400, x = 0, y = 0, vy = 0, tk = 0, mode = 'stand', raf = 0, prev = 0, drag = null, run = null, phase = 0, stopped = false, busy = false, hideAt = 0, emoAt = 0, taps = [], rub = 0, rubAt = 0, rubX = null, lastTouch = Date.now(), nextBlink = 0, nextIdle = Date.now() + 6000, stream = 0, ball = null, mouse = null, wokeAt = 0, shook = 0, sink = 0, sinkTo = 0, zoom = 1, zoomTo = 1, prop = null, dreams = [], shy = null, lonely = 0, showAt = 0;
   const win = () => pip || window, calm = () => win().matchMedia('(prefers-reduced-motion: reduce)').matches, W = () => H * RATIO, G = () => H * 6.2, wide = () => room.clientWidth, cx = () => x + W() / 2, later = (ms) => new Promise((r) => win().setTimeout(r, ms)), jump = (n) => { if (!calm()) vy = Math.sqrt(2 * G() * H * n); };
   const place = () => { x = clamp(x, 0, Math.max(0, wide() - W())); pet.style.transform = `translate(${x}px,${sink - y}px) scale(${zoom})`; shade.style.transform = `translateY(${y}px) scale(${clamp(1 - y / (H * 1.6), .35, 1)})`; pet.classList.toggle('left', cx() > wide() / 2); };
@@ -76,13 +78,25 @@ export function createPet({ go, chat, character }) {
     hand: (ok) => { say(one(SAY.hand)); feel('heart'); return beats(ok, [[260, { arm: 34, lean: -6, head: -8 }, 'happy'], ...[1, -1, 1, -1, 1].map((k) => [150, { arm: 26 + 14 * k, lean: -5, head: -7, sq: k * .015 }]), [500, { arm: 0, head: 8 }, 'proud']]); },
     dance: async (ok) => { say(one(SAY.dance)); feel('note', 0); for (let r = 0; r < 2 && ok(); r++) { puff('note', 3); await beats(ok, [...[1, -1, 1, -1].map((k) => [290, { hip: 22 * k, lean: -7 * k, head: 11 * k, arm: 22 + 16 * k, [k > 0 ? 'legL' : 'legR']: 45, sq: .02 }, k > 0 ? 'happy' : 'proud']), [240, { crouch: 60, sq: .03 }, 'smile'], [760, { turn: 0, spin: 1, jump: .3, sq: -.05, arm: 30 }, 'star'], [260, { crouch: 40, turn: 0 }, 'happy']]); } if (ok()) await beats(ok, [[900, { lean: 9, head: -13, legR: 55, arm: 34, hip: -10 }, 'star']]); },
   };
+  // ---------- 每套造型自己的反應 ----------
+  const maid = /^maid/.test(suit), tray = () => (suit === 'maid2' ? hold('tea', 456, 500, 118) : hold('tea', 588, 262, 118));
+  const curtsy = [[420, { crouch: 34, head: 9, hy: 8, legR: 26, stepR: -14 }, 'blink'], [620, { crouch: 60, head: 15, hy: 14, legR: 34, stepR: -18, sq: .02 }, 'blink'], [420, { crouch: 6 }, 'smile']];
+  Object.assign(R, {
+    tea: async (ok) => { rig.pose('w'); tray(); feel('note', 0); await beats(ok, [1, -1, 1, -1].map((k) => [300, { hip: 6 * k, head: 4 * k, hand: 3 * k, lift: k > 0 ? 6 : 0 }, k > 0 ? 'focus' : 'smile'])); if (!ok()) return; say(one(SAY.tea)); feel('heart'); await beats(ok, [[1500, { head: 10, lean: 4, hy: 6 }, 'happy'], [700, { head: -5 }, 'wink']]); if (!ok()) return; hold(null); puff('heart', 4); rig.pose('a'); await beats(ok, curtsy); },
+    dust: async (ok) => { rig.pose('w'); hold('duster', suit === 'maid2' ? 300 : 596, suit === 'maid2' ? 570 : 236, 170); say(one(SAY.dust)); for (let i = 0; i < 7 && ok(); i++) { if (prop) prop.a = i % 2 ? -26 : 18; rig.face(i % 3 === 2 ? 'smile' : 'focus'); rig.aim({ hand: i % 2 ? -20 : 10, head: i % 2 ? 7 : -3, hy: -8, lean: i % 2 ? 4 : 0 }); if (i % 2) puff('star', 1, .8); await later(230); } if (!ok()) return; hold(null); rig.pose('a'); feel('star'); await beats(ok, [[800, { head: 9, hip: 9 }, 'proud']]); },
+    tail: async (ok) => { say(one(SAY.tail)); feel('bang', 1200); await beats(ok, [[260, { crouch: 24, jump: .1 }, 'surprise'], ...[1, -1, 1, -1, 1, -1].map((k) => [170, { head: 19 * k, hx: 7 * k, lean: 4 * k }, k > 0 ? 'ouch' : 'happy'])]); if (!ok()) return; feel('star'); await beats(ok, [[240, { crouch: 40 }, 'smile'], [1000, { turn: 0, spin: 2, arm: 26 }, 'happy'], [420, { head: 13 }, 'dizzy'], [700, { head: -6, hip: 9 }, 'proud']]); },
+    bobhair: (ok) => { say(one(SAY.bobhair)); feel('note'); return beats(ok, [...[1, -1, 1, -1].map((k) => [130, { head: 15 * k, sq: .01 }, 'blink']), [700, { head: 13, hy: -10, lean: 5, arm: 24 }, 'proud'], [600, { head: -6 }, 'wink']]); },
+    wink: (ok) => { say(one(SAY.wink)); feel('star'); return beats(ok, [[260, { head: -7 }, 'smile'], [900, { head: 11, lean: 5, hy: -4, arm: 20 }, 'wink'], [500, { head: 3 }, 'happy']]); },
+    debut: async (ok) => { say(one(SAY[maid ? 'maidnew' : `${suit}new`] || SAY.new)); feel('star'); puff('star', 6); await beats(ok, [[240, { crouch: 45 }, 'smile'], [1000, { turn: 0, spin: 1, jump: .24, arm: 28 }, 'happy'], [260, { crouch: 28 }, 'star']]); if (!ok()) return; if (maid) return beats(ok, [...curtsy, [700, { head: 7 }, 'happy']]); await beats(ok, [[1100, { head: 8, hy: 6, lean: -3 }, 'shy'], [800, { head: -7, hip: 10 }, 'wink']]); },
+  });
+  const own2 = [(ok) => R.wink(ok), ...(maid ? [(ok) => R.tea(ok), (ok) => R.dust(ok)] : suit === 'twin' ? [(ok) => beats(ok, [1, -1, 1, -1, 1].map((k) => [260, { head: 15 * k, hip: -7 * k, hx: 5 * k }, k > 0 ? 'happy' : 'smile']))] : suit === 'bob' ? [(ok) => R.bobhair(ok)] : [])];
   const sulk = () => perform('sulk', async (ok) => { say(one(SAY.sulk)); feel('anger', 0); await beats(ok, [[350, { crouch: 20 }, 'angry'], [150, { legL: 80 }], [150, {}], [150, { legR: 80 }], [250, {}], [700, { turn: 180 }], [1500, { head: 5 }], [600, { turn: 130, head: -6 }], [900, { turn: 180, head: 0, sq: .02 }], [1200, { crouch: 20, sq: .03 }]]); if (!ok()) return; say(one(SAY.calm)); feel('dots'); await beats(ok, [[900, { turn: 40, head: 5, hy: 8 }, 'bored'], [900, { turn: 0, head: -7 }, 'smile']]); });
   function touch(p) {
     pet.classList.add('open'); lastTouch = Date.now(); if (mode === 'sleep') return wakeUp(); if (mode === 'five' && p === 'hand') return act(async (ok) => { rig.pose('w'); puff('star', 7); say(one(SAY.five)); feel('star'); await beats(ok, [[200, { hand: -24, sq: -.03 }, 'star'], [600, { jump: .3, hand: 10, legL: 50, legR: 50 }, 'happy'], [600, { hand: -10, head: 8 }]]); });
     if (!p || mode === 'sulk' || mode === 'play') return; if (mode === 'sneak' || mode === 'comic') return caught();
     if (mode === 'peek') return act(async (ok) => { lonely = 0; say(one(SAY.found)); feel('bang', 1500); puff('star', 5); jump(.4); await beats(ok, [[420, { sq: -.06, arm: 34 }, 'surprise'], [260, { crouch: 45 }, 'happy'], [900, { turn: 0, spin: 1, jump: .2 }], [500, { head: 9 }, 'proud']]); });
     if (lonely) { lonely = 0; return act(async (ok) => { say(one(SAY.again)); feel('heart'); puff('heart', 6); await beats(ok, [[200, { crouch: 45 }, 'star'], [420, { jump: .32, sq: -.05, arm: 34 }, 'happy'], [200, { crouch: 35 }], [420, { jump: .2, sq: -.04 }], [700, { head: 11, hip: 8 }, 'proud']]); }); }
-    taps = [...taps.filter((t) => Date.now() - t < 3200), Date.now()]; if (taps.length >= 7) { taps = []; return sulk(); } return act((ok) => R[p === 'head' ? 'pat' : p](ok));
+    taps = [...taps.filter((t) => Date.now() - t < 3200), Date.now()]; if (taps.length >= 7) { taps = []; return sulk(); } return act((ok) => R[p === 'head' ? 'pat' : p === 'hair' && suit === 'twin' ? 'tail' : p === 'hair' && suit === 'bob' ? 'bobhair' : p === 'hand' && maid && Math.random() < .5 ? 'tea' : p](ok));
   }
   const snack = () => { const mad = mode === 'sulk'; return act(async (ok) => {
     const c = h('span.fx', { svg: icon('cookie', H * .15) }); room.append(c); const put = (px, py, s = 1, o = 1) => { c.style.left = `${px - H * .075}px`; c.style.bottom = `${py - H * .075}px`; c.style.scale = s; c.style.opacity = o; }; let cy = H * 1.75; const cX = cx(); put(cX, cy);
@@ -102,8 +116,8 @@ export function createPet({ go, chat, character }) {
 
   // ---------- 被稱讚：拿抱枕遮臉，轉過去偷笑 ----------
   async function bashful(ok) {
-    say(one(SAY.shy)); feel('bang', 1000); await beats(ok, [[420, { crouch: 12, hy: -8, sq: -.03 }, 'surprise']]); if (!ok()) return; feel('heart', 0); hold('cushion', 434, 205, 250);
-    await beats(ok, [1, -1, 1, -1, 1].map((k) => [170, { head: 5 * k, hip: 10 * k, crouch: 26 }, 'blink'])); if (!ok()) return; prop.uy = 268; await beats(ok, [[1000, { crouch: 20, head: 7 }, 'smile']]); if (!ok()) return; prop.uy = 205; await beats(ok, [[450, { crouch: 34, head: -5 }, 'blink']]);
+    say(one(SAY.shy)); feel('bang', 1000); await beats(ok, [[420, { crouch: 12, hy: -8, sq: -.03 }, 'surprise'], [700, { crouch: 18, head: 6, hy: 6 }, 'shy']]); if (!ok()) return; feel('heart', 0); hold('cushion', 434, 205, 250);
+    await beats(ok, [1, -1, 1, -1, 1].map((k) => [170, { head: 5 * k, hip: 10 * k, crouch: 26 }, 'blink'])); if (!ok()) return; prop.uy = 268; await beats(ok, [[1000, { crouch: 20, head: 7 }, 'shy']]); if (!ok()) return; prop.uy = 205; await beats(ok, [[450, { crouch: 34, head: -5 }, 'blink']]);
     if (!ok()) return; hold(null); say(one(SAY.shy2)); feel('note', 0); await beats(ok, [[620, { turn: 180 }], ...[1, 0, 1, 0, 1, 0].map((k) => [130, { sq: k * .035, crouch: k * 14, head: k ? 5 : -5 }])]); if (!ok()) return; say(one(SAY.shy3)); feel('star'); puff('heart', 4); await beats(ok, [[600, { turn: 0 }, 'happy'], [420, { jump: .2, arm: 30, sq: -.04 }, 'star'], [700, { head: 9, hip: 9 }, 'proud']]);
   }
 
@@ -147,14 +161,14 @@ export function createPet({ go, chat, character }) {
     for (const s of one([[['主人在忙嗎？'], ['在忙，我們小聲一點。', 'smile'], ['那可以吃餅乾嗎？'], ['……這個可以。', 'proud']], [['我今天也有工作。'], ['你的工作是什麼？', 'surprise'], ['睡覺和被抱。'], ['好，算你有認真上班。', 'happy']], [['骨頭！骨頭！'], ['接好喔，一、二……', 'focus']]])) { if (!ok()) return; await (s[1] ? me(...s) : dog(s[0])); }
     if (!ok()) return; const u = H / 1060, b = h('span.fx', { svg: icon('bone', 34) }); pet.append(b); b.style.left = `${(515 - 205) * u - 17}px`; b.style.top = `${(430 - 55) * u - 17}px`; if (!calm()) b.animate([{ transform: 'translate(0,0)', easing: 'ease-out' }, { transform: `translate(0,${-H * .5}px) rotate(300deg)`, easing: 'ease-in' }, { transform: 'translate(0,0) rotate(700deg)' }], { duration: 1000 }); rig.aim({ hy: -14, lookY: -2 }); rig.face('star'); await later(1000); b.remove(); if (!ok()) return; feel('heart'); puff('heart', 5, .55); await beats(ok, [[420, { jump: .2, sq: -.04 }, 'happy'], [900, { head: 12, hy: 12, lookX: 2 }, 'happy']]);
   });
-  const SHOW = { ...(own ? {} : { skit: () => skit() }), shy: () => act(bashful), sneak: () => sneak(), comic: () => comic(), peek: () => peek(), knock: () => knock(), dream: () => nap() };
+  const SHOW = { ...(!plush ? {} : { skit: () => skit() }), shy: () => act(bashful), sneak: () => sneak(), comic: () => comic(), peek: () => peek(), knock: () => knock(), dream: () => nap() };
   /** 給設定頁：馬上看某個動作 */
   function show(k) { if (!rig || !SHOW[k]) return; set({ on: true }); lastTouch = Date.now(); if (ball) putAway(); pet.classList.remove('open'); SHOW[k](); }
 
   // ---------- 睡覺與做夢 ----------
   const nap = () => perform('sleep', async (ok) => {
     api('/api/dreams', undefined, false, { idle: true }).then((d) => { if (Array.isArray(d)) dreams = d; }).catch(() => {});
-    say(one(SAY.sleep)); feel('zzz'); await beats(ok, [[900, { sq: -.06, hy: -16, arm: 26, lean: 4 }, 'surprise'], [700, { crouch: 20, head: 14, hy: 10 }, 'blink'], [450, { crouch: 95, head: 18, hy: 20, lean: 6 }, 'blink']]); if (!ok()) return; canvas.hidden = true; bed.hidden = false; const bw = Math.min(H * 1.12, wide() * .96), gap = (bw - W()) / 2; x = clamp(x, gap, Math.max(gap, wide() - W() - gap)); place(); hush(); pet.classList.add('asleep'); const face = (f) => bed.querySelector('image').setAttribute('href', `/mika/lie-${f}.webp?v=${own?.ver || 0}`); face('calm'); if (!calm()) bed.animate([{ transform: 'translateX(-50%) scale(.7,.5)', opacity: 0 }, { transform: 'translateX(-50%) scale(1.04,1.06)', opacity: 1, offset: .6 }, { transform: 'translateX(-50%)' }], { duration: 420, easing: 'ease-out' });
+    say(one(SAY.sleep)); feel('zzz'); await beats(ok, [[900, { sq: -.06, hy: -16, arm: 26, lean: 4 }, 'surprise'], [700, { crouch: 20, head: 14, hy: 10 }, 'blink'], [450, { crouch: 95, head: 18, hy: 20, lean: 6 }, 'blink']]); if (!ok()) return; canvas.hidden = true; bed.hidden = false; const bw = Math.min(H * 1.12, wide() * .96), gap = (bw - W()) / 2; x = clamp(x, gap, Math.max(gap, wide() - W() - gap)); place(); hush(); pet.classList.add('asleep'); const face = (f) => bed.querySelector('image').setAttribute('href', `/mika/lie-${f}.webp?v=${ver}`); face('calm'); if (!calm()) bed.animate([{ transform: 'translateX(-50%) scale(.7,.5)', opacity: 0 }, { transform: 'translateX(-50%) scale(1.04,1.06)', opacity: 1, offset: .6 }, { transform: 'translateX(-50%)' }], { duration: 420, easing: 'ease-out' });
     const mine = dreams.flatMap((k) => TOPIC_DREAMS[k] || []); let nth = Math.floor(Math.random() * 9);
     for (let i = 0; ok(); i++) {
       await later(i ? rnd(2200, 4200) : 2400); if (!ok()) return; const topic = mine.length && (i % 3 < 2 || dreams[0] === 'calm') ? mine[nth++ % mine.length] : null; dream.dataset.topic = topic ? '1' : '';
@@ -163,7 +177,7 @@ export function createPet({ go, chat, character }) {
   });
   /** 第一下只是翻身嘟囔，再按一次才真的醒 */
   function wakeUp() {
-    lastTouch = Date.now(); pet.classList.add('open'); if (Date.now() - wokeAt > 4000) { wokeAt = Date.now(); say(one(SAY.half)); bed.querySelector('image').setAttribute('href', `/mika/lie-worry.webp?v=${own?.ver || 0}`); if (!calm()) bed.animate([0, 2.5, -2.5, 1.5, 0].map((r) => ({ transform: `translateX(-50%) rotate(${r}deg)` })), { duration: 480 }); return; }
+    lastTouch = Date.now(); pet.classList.add('open'); if (Date.now() - wokeAt > 4000) { wokeAt = Date.now(); say(one(SAY.half)); bed.querySelector('image').setAttribute('href', `/mika/lie-worry.webp?v=${ver}`); if (!calm()) bed.animate([0, 2.5, -2.5, 1.5, 0].map((r) => ({ transform: `translateX(-50%) rotate(${r}deg)` })), { duration: 480 }); return; }
     wokeAt = 0; act(async (ok) => { say(one(SAY.wake)); feel('bang', 1400); jump(.3); await beats(ok, [[380, { sq: -.05 }, 'surprise'], [500, { crouch: 45, head: -8 }, 'bored'], [900, { sq: -.08, hy: -20, arm: 30, lean: -5 }, 'blink'], [260, { head: 14 }, 'ouch'], [260, { head: -14 }], [600, { head: 5 }, 'smile']]); });
   }
 
@@ -198,6 +212,8 @@ export function createPet({ go, chat, character }) {
     (ok) => { feel('dots'); return beats(ok, [[1200, { hy: -6, head: 8, lookY: -2 }, 'focus'], [500, { head: -4 }, 'surprise']]); },
   ];
 
+  IDLE.push(...own2);
+
   // ---------- 每一格 ----------
   const LINE = { ask: 'smile', happy: 'happy', star: 'star', proud: 'proud', sad: 'sad', worry: 'worry', surprise: 'surprise', focus: 'focus', smile: 'smile' };
   let line = 'smile', spoke = false, soft = false, quiet = 0, lastChat = 0;
@@ -210,7 +226,7 @@ export function createPet({ go, chat, character }) {
     if (mode === 'stand') {
       if (mouse && n - mouse.t < 1800 && !still) { rig.to.lookX = clamp((mouse.x - cx()) / H * 2.2, -2.2, 2.2); rig.to.lookY = clamp((y + H * .88 - mouse.y) / H * 2, -2, 2); rig.to.head = clamp((mouse.x - cx()) / H * 3.5, -7, 7); } else { rig.to.lookX = rig.to.lookY = rig.to.head = 0; }
       if (n - stream < 420) { rig.face(Math.floor(n / 130) % 2 ? 'talk' : LINE[line] || 'smile'); spoke = true; } else if (spoke) { spoke = false; rig.face(stream ? LINE[line] || 'smile' : 'smile'); } if (n > nextBlink) { if (rig.mood === 'smile') { rig.face('blink'); later(120).then(() => rig.mood === 'blink' && mode === 'stand' && rig.face('smile')); } nextBlink = n + rnd(2200, 6000); }
-      if (n > nextIdle) { nextIdle = n + rnd(6000, 13000); if (!busy && bubble.hidden && !pet.matches(':hover,:focus-within') && n - stream > 3000) { if (n < quiet) act(one([IDLE[1], IDLE[7]])); else if (n - lastChat < 150e3) act(one(IDLE)); else if (n - lastTouch > 5 * 60e3) nap(); else if (n - lastTouch > 110e3 && n > showAt) { showAt = n + 45e3; one(pref.walk && !still ? (own ? [peek, knock] : [peek, knock, skit]) : own ? [comic] : [skit])(); } else if (Math.random() < .13 && n > showAt) { showAt = n + 60e3; one([sneak, comic])(); } else if (pref.walk && !still && Math.random() < .5) stroll(); else act(one(IDLE)); } }
+      if (n > nextIdle) { nextIdle = n + rnd(6000, 13000); if (!busy && bubble.hidden && !pet.matches(':hover,:focus-within') && n - stream > 3000) { if (n < quiet) act(one([IDLE[1], IDLE[7]])); else if (n - lastChat < 150e3) act(one(IDLE)); else if (n - lastTouch > 5 * 60e3) nap(); else if (n - lastTouch > 110e3 && n > showAt) { showAt = n + 45e3; one(pref.walk && !still ? (!plush ? [peek, knock] : [peek, knock, skit]) : !plush ? [comic] : [skit])(); } else if (Math.random() < .13 && n > showAt) { showAt = n + 60e3; one([sneak, comic])(); } else if (pref.walk && !still && Math.random() < .5) stroll(); else act(one(IDLE)); } }
     }
     if (mode !== 'sleep' || !canvas.hidden) { rig.update(dt, { x, still }).draw(still); follow(); }
   }
@@ -277,7 +293,7 @@ export function createPet({ go, chat, character }) {
   const canFloat = 'documentPictureInPicture' in window;
   function paintMenu() {
     const b = (label, fn) => btn(label, () => { lastTouch = Date.now(); return fn(); }, 'small'), box = h('input', { placeholder: '說點什麼', 'aria-label': `跟${sec()}說話` });
-    menu.replaceChildren(b('摸摸頭', () => act((ok) => R.pat(ok))), b('餵餅乾', snack), ball ? b('收球', () => { putAway(); stand(); }) : b('丟球', play), b('擊掌', highFive), b('跳舞', () => act((ok) => R.dance(ok))), b('睡覺', nap), ...(pip ? [] : [b('聊天', () => { document.querySelector('#chat textarea')?.focus(); }), canFloat ? b('放到桌面', float) : null, b('收起來', () => { set({ on: false }); toast('收起來了。按聊天框的頭像就會回來。'); })].filter(Boolean)));
+    menu.replaceChildren(b('摸摸頭', () => act((ok) => R.pat(ok))), b('餵餅乾', snack), ball ? b('收球', () => { putAway(); stand(); }) : b('丟球', play), b('擊掌', highFive), b('跳舞', () => act((ok) => R.dance(ok))), ...(maid ? [b('端茶', () => act((ok) => R.tea(ok)))] : suit === 'twin' ? [b('甩馬尾', () => act((ok) => R.tail(ok)))] : suit === 'bob' ? [b('撥頭髮', () => act((ok) => R.bobhair(ok)))] : []), b('睡覺', nap), ...(pip ? [] : [b('聊天', () => { document.querySelector('#chat textarea')?.focus(); }), canFloat ? b('放到桌面', float) : null, b('收起來', () => { set({ on: false }); toast('收起來了。按聊天框的頭像就會回來。'); })].filter(Boolean)));
     if (pip) menu.append(h('form', { onSubmit: (e) => { e.preventDefault(); const t = box.value; box.value = ''; ask(t); } }, box, h('button.btn.primary.small', { type: 'submit' }, '問')));
   }
   async function float() {
@@ -291,9 +307,9 @@ export function createPet({ go, chat, character }) {
   const onResize = () => !pip && fitRoom(); addEventListener('resize', onResize);
   canvas.style.cssText = `left:${(VIEW.x - 205) / 460 * 100}%;top:${(VIEW.y - 55) / VIEW.tall * 100}%;width:${VIEW.w / 460 * 100}%;height:${VIEW.h / VIEW.tall * 100}%`;
   stage.append(room); set({});
-  createRig(canvas, own).then((r) => {
-    if (stopped) return; rig = r; paintMenu(); stand(); raf = win().requestAnimationFrame(tick); const hr = new Date().getHours(); let greeted; try { greeted = sessionStorage.getItem(KEY); sessionStorage.setItem(KEY, '1'); } catch { /* 沒關係 */ }
+  createRig(canvas, look).then((r) => {
+    if (stopped) return; rig = r; paintMenu(); stand(); raf = win().requestAnimationFrame(tick); if (fresh && pref.on) { try { sessionStorage.setItem(KEY, '1'); } catch { /* 沒關係 */ } setTimeout(() => mode === 'stand' && act((ok) => R.debut(ok)), 260); return; } const hr = new Date().getHours(); let greeted; try { greeted = sessionStorage.getItem(KEY); sessionStorage.setItem(KEY, '1'); } catch { /* 沒關係 */ }
     if (!greeted && pref.on) setTimeout(() => { if (mode === 'stand') hello(one(hr < 5 || hr >= 23 ? SAY.late : hr >= 18 ? SAY.night : hr < 11 ? SAY.morning : SAY.day)); }, 900);
   }).catch((e) => { console.warn('桌面寵物沒有啟動：', e.message); room.remove(); document.body.classList.remove('has-pet'); stopped = true; });
-  return { pref, own: !!own, set, show, fit: () => !stopped && !pip && fitRoom(), float, canFloat, news: (n) => rig && !stopped && news(n), remind: (r) => rig && !stopped && remind(r), close() { stopped = true; tk++; win().cancelAnimationFrame(raf); removeEventListener('mika', heardChat); removeEventListener('resize', onResize); document.removeEventListener('pointermove', seen); document.removeEventListener('pointerdown', outside); pip?.close(); room.remove(); }, };
+  return { pref, own, plush, look, set, show, fit: () => !stopped && !pip && fitRoom(), float, canFloat, news: (n) => rig && !stopped && news(n), remind: (r) => rig && !stopped && remind(r), close() { stopped = true; tk++; win().cancelAnimationFrame(raf); removeEventListener('mika', heardChat); removeEventListener('resize', onResize); document.removeEventListener('pointermove', seen); document.removeEventListener('pointerdown', outside); pip?.close(); room.remove(); }, };
 }

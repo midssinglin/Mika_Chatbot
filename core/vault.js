@@ -11,7 +11,7 @@ import { UserError, now, ymd } from './util.js';
 
 const MAGIC = Buffer.from('MIKA1\n'), HEAD = MAGIC.length + 16 + 12, TAG = 16;
 export const derive = (password, salt, n = 32768) => new Promise((ok, no) => scrypt(String(password).normalize('NFKC'), salt, 32, { N: n, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }, (e, k) => (e ? no(e) : ok(k))));
-const ENTRY = /^((family\/[0-9a-f]{10}\/)?(chat\.db|files\/\d+\.(xlsx|csv|html|md|txt))|settings\.json)$/;
+const ENTRY = /^((family\/[0-9a-f]{10}\/)?(chat\.db|files\/\d+\.(xlsx|csv|html|md|txt)|wardrobe\/(list\.json|[a-z0-9]{2,12}\/[\w-]+\.(webp|png)))|settings\.json)$/;
 
 /** files: [{ name, path }]。先寫暫存檔，讀回來驗證過才換成正式檔名 */
 export async function seal({ files, target, key, salt }) {
@@ -64,7 +64,7 @@ export async function unseal({ file, password, outDir }) {
 const NAME = /^Mika_Chatbot 備份-\d{4}-\d{2}-\d{2}\.mikachat$/, inside = (child, parent) => { const r = path.relative(path.resolve(parent), path.resolve(child)); return !r || (!r.startsWith('..') && !path.isAbsolute(r)); };
 const SECRETS = ['claudeKey', 'youtubeKey', 'openaiKey', 'geminiKey', 'telegram', 'discord', 'lock', 'backup', 'update', 'youtube', 'steam'];
 
-export function createVault({ db, config, dataDir, rootDir, family }) {
+export function createVault({ db, config, dataDir, rootDir, family, character }) {
   const exists = (p) => Promise.race([fs.promises.stat(p).then((s) => s.isDirectory(), () => false), new Promise((r) => setTimeout(r, 1500, false))]);
   let busy = null;
   return {
@@ -96,7 +96,7 @@ export function createVault({ db, config, dataDir, rootDir, family }) {
           fs.mkdirSync(b.dir, { recursive: true }); db.backupTo(path.join(tmp, 'chat.db'));
           fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify(Object.fromEntries(Object.entries(config.get()).filter(([k]) => !SECRETS.includes(k)))));
           const kin = (family?.stores() || []).filter((m) => m.db).flatMap((m) => { const t = path.join(tmp, `${m.id}.db`), fd = path.join(m.dir, 'files'); m.db.backupTo(t); return [{ name: `family/${m.id}/chat.db`, path: t }, ...(fs.existsSync(fd) ? fs.readdirSync(fd).map((f) => ({ name: `family/${m.id}/files/${f}`, path: path.join(fd, f) })) : [])]; }).filter((f) => ENTRY.test(f.name));
-          const fdir = path.join(dataDir, 'files'), files = [...kin, { name: 'chat.db', path: path.join(tmp, 'chat.db') }, { name: 'settings.json', path: path.join(tmp, 'settings.json') }, ...(fs.existsSync(fdir) ? fs.readdirSync(fdir).map((f) => ({ name: `files/${f}`, path: path.join(fdir, f) })).filter((f) => ENTRY.test(f.name)) : [])];
+          const fdir = path.join(dataDir, 'files'), files = [...kin, { name: 'chat.db', path: path.join(tmp, 'chat.db') }, { name: 'settings.json', path: path.join(tmp, 'settings.json') }, ...(fs.existsSync(fdir) ? fs.readdirSync(fdir).map((f) => ({ name: `files/${f}`, path: path.join(fdir, f) })).filter((f) => ENTRY.test(f.name)) : []), ...(character?.files() || []).filter((f) => ENTRY.test(f.name))];
           const size = await seal({ files, target: path.join(b.dir, `Mika_Chatbot 備份-${ymd()}.mikachat`), key: Buffer.from(b.key, 'base64'), salt: Buffer.from(b.salt, 'base64') });
           for (const f of fs.readdirSync(b.dir).filter((x) => NAME.test(x)).sort().reverse().slice(b.keep)) fs.rmSync(path.join(b.dir, f), { force: true });
           config.set({ backup: { last: now(), size, error: '' } }); return `已加密備份到 ${b.dir}，保留最近 ${b.keep} 份`;
@@ -125,8 +125,8 @@ export async function applyRestore(dataDir) {
   const old = path.join(dataDir, `before-restore-${now().replace(/[:.]/g, '-')}`), moved = []; fs.mkdirSync(old, { recursive: true });
   const move = async (a, b) => { for (let i = 0; ; i++) { try { fs.renameSync(a, b); moved.push([a, b]); return; } catch (e) { if (i > 20 || !['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e; await new Promise((r) => setTimeout(r, 300)); } } };
   try {
-    for (const f of ['chat.db', 'chat.db-wal', 'chat.db-shm', 'files', ...(fs.existsSync(path.join(next, 'family')) ? ['family'] : [])]) if (fs.existsSync(path.join(dataDir, f))) await move(path.join(dataDir, f), path.join(old, f));
-    for (const f of ['chat.db', 'files', 'family']) if (fs.existsSync(path.join(next, f))) await move(path.join(next, f), path.join(dataDir, f));
+    for (const f of ['chat.db', 'chat.db-wal', 'chat.db-shm', 'files', ...(fs.existsSync(path.join(next, 'wardrobe')) ? ['wardrobe'] : []), ...(fs.existsSync(path.join(next, 'family')) ? ['family'] : [])]) if (fs.existsSync(path.join(dataDir, f))) await move(path.join(dataDir, f), path.join(old, f));
+    for (const f of ['chat.db', 'files', 'family', 'wardrobe']) if (fs.existsSync(path.join(next, f))) await move(path.join(next, f), path.join(dataDir, f));
   } catch (e) { for (const [a, b] of moved.reverse()) try { fs.renameSync(b, a); } catch { /* 盡力還原 */ } fs.rmSync(path.join(dir, 'go'), { force: true }); console.error('還原失敗，保留原本的資料', e); return false; }
   try { const f = path.join(dataDir, 'config.json'), cur = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}, back = JSON.parse(fs.readFileSync(path.join(next, 'settings.json'), 'utf8')); for (const k of SECRETS) delete back[k]; fs.writeFileSync(f, JSON.stringify({ ...cur, ...back }, null, 2), { mode: 0o600 }); } catch (e) { console.error('設定沒有還原', e.message); }
   fs.rmSync(dir, { recursive: true, force: true }); console.log(`已從備份還原，原本的資料在 ${old}`); return true;

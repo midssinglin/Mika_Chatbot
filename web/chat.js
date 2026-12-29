@@ -128,6 +128,7 @@ export function createChat(root, { state, reload, go }) {
   }
   return {
     moodEl: moods.el, open, start, sync, down: () => bottom(true), send, say: send, attach: addFile, get busy() { return !!busy; }, ask: (t) => { input.value = t; input.focus(); },
+    fresh: () => { if (!busy) open(null); },
     repaint: () => { paintHead(); mood('idle'); paintScene(); paintModels(); if (!threadId && !busy) welcome(); },
   };
 }

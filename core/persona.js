@@ -28,6 +28,6 @@ export const LOOK = '外型：以瑪爾濟斯為靈感的擬人角色，銀白�
 /** 不論名字、外型和個性怎麼改都要附上 */
 export const BOUND = '你和主人是聊天夥伴，可以撒嬌、鬧脾氣、討餅乾；不做戀愛或性方面的互動，遇到就輕鬆帶開。';
 /** 目前角色的外型：換成自己的圖就用主人寫的描述 */
-export const lookOf = (cfg) => (cfg.character.custom ? (cfg.character.look ? `外型：${cfg.character.look}` : '') : LOOK);
+export const lookOf = (cfg) => (cfg.character.custom ? (cfg.character.look ? `外型：${cfg.character.look}` : '') : (cfg.character.look ? `外型：以瑪爾濟斯為靈感的擬人角色，${cfg.character.look}。` : LOOK) + (cfg.character.note ? `今天${cfg.character.note}。` : ''));
 /** 角色文字不收色情內容 */
 export function decent(t, what) { if (LEWD.test(t || '')) throw new UserError(`${what}裡有色情或性感取向的內容，這裡不能用。`); return t; }

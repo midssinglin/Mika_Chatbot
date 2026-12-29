@@ -23,7 +23,8 @@ ${toggles().map(([n, v], i) => `/t${i + 1} ${n}：${v}`).join('\n')}
 ${jobs().map((j) => `/j${j.id} ${j.name} ${j.time}：${on(j.enabled)}`).join('\n') || '還沒有'}
 
 改時間：傳「/j編號 07:30」。
-API Key、換角色、圖片資料夾和密碼，只能在電腦的「設定」改。`;
+換造型 /look
+API Key、圖片資料夾和密碼，只能在電腦的「設定」改。`;
   async function models() { shown = await choices(); if (!shown.length) return '現在讀不到任何模型。請確認電腦上的 Ollama 有開。'; const g = config.get().general; return `一般對話要用哪個模型？\n\n${shown.map((m, i) => `/m${i + 1} ${m.name}（${m.note}）${same(m, g) || (!shown.some((x) => same(x, g)) && m.model === using()) ? ' ← 目前' : ''}`).join('\n')}\n\n電腦和手機共用這個設定。${CATALOG.some((c) => !shown.some((m) => m.model.startsWith(c.id.split(':')[0]))) ? '\n更多聊天模型要在電腦的「設定」下載。' : ''}`; }
   return async function handle(text) {
     let m; if (/^\/settings?\b/.test(text) || /^(更改|修改|打開|看)?(Mika_Chatbot 的?)?設定$/.test(text)) return menu(); if (/^\/model\b/.test(text) || /^(換|切換|更換)模型$/.test(text)) return models();

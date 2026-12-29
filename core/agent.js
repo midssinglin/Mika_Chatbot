@@ -16,7 +16,7 @@ import { lookUp, contested } from './lookup.js';
 const PHONE = { telegram: true, discord: true }, WEEK = '日一二三四五六', MAX_STEPS = 8, MAX_RESULT = 14000;
 const CARE = '主人的話可能和傷害自己有關。不演角色、不開玩笑：先表達關心，直接溫和地問他是不是有想傷害自己的念頭、現在安不安全；鼓勵他馬上聯絡信任的人，或撥當地急救電話、心理專線（台灣可撥 1925）。不評斷，不提任何方法。';
 
-export function createAgent({ scene, cares, studio, db, config, files, recall, reminders }) {
+export function createAgent({ character, scene, cares, studio, db, config, files, recall, reminders }) {
   const running = new Map();
   const getThread = (id) => db.get('SELECT * FROM threads WHERE id=?', id);
   const newThread = (_app = 'home', channel = 'web') => getThread(db.run('INSERT INTO threads(app,channel,created,updated) VALUES(?,?,?,?)', 'home', channel, now(), now()).id);
@@ -74,7 +74,7 @@ export function createAgent({ scene, cares, studio, db, config, files, recall, r
     try {
       const cfg = config.get();
       if (!images?.length && channel !== 'job') {
-        const q = await quickReply({ text: text || '', reminders, studio, scene }).catch((e) => { if (!(e instanceof UserError)) console.error('quick', e); return null; });
+        const q = await quickReply({ text: text || '', reminders, studio, scene, character }).catch((e) => { if (!(e instanceof UserError)) console.error('quick', e); return null; });
         if (q) { name(text); push(thread.id, { role: 'user', text, ...via }); push(thread.id, { role: 'assistant', text: q.text, calls: [], by: 'quick', ...(q.files ? { files: q.files } : {}) }); onEvent({ type: 'start', threadId: thread.id, model: q.by, quick: true }); onEvent({ type: 'text', text: q.text }); for (const file of q.files || []) onEvent({ type: 'file', file }); onEvent({ type: 'done', sources: [], quick: true }); return end({ text: q.text, files: q.files || [] }); }
       }
       // 角色的界線不交給模型判斷，換誰、換哪個模型都一樣

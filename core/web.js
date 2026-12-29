@@ -32,7 +32,7 @@ export function createWeb({ db, config, agent, files, recall, scheduler, reminde
     'GET /api/state': async () => {
       const cfg = config.get(), ol = await listOllama(cfg);
       return {
-        config: config.public(), character: character.status(), phones: phones.status(), system: { background: control.background, canControl: !!control.quit, autostart: autostart.status() }, safety: { lock: lock.status(), backup: vault.status() }, version: VERSION,
+        config: config.public(), character: character.brief(), phones: phones.status(), system: { background: control.background, canControl: !!control.quit, autostart: autostart.status() }, safety: { lock: lock.status(), backup: vault.status() }, version: VERSION,
         models: { claude: cfg.claudeKey ? CLAUDE_MODELS : [], claudeAll: CLAUDE_MODELS, ollama: ol.models.map((m) => ({ id: m, label: m, local: isLocal({ provider: 'ollama', model: m }, cfg), chat: chatOnly({ provider: 'ollama', model: m }) })), ollamaOk: ol.ok, claudeRefused: claudeRefused(cfg) },
         ready: (cfg.general.provider === 'claude' ? !!cfg.claudeKey : !!cfg.general.model) || !!cfg.private.model,
         chat: agent.current() || null,
@@ -62,7 +62,7 @@ export function createWeb({ db, config, agent, files, recall, scheduler, reminde
     },
     'POST /api/unpair': async (b) => { if (!Object.hasOwn(UNPAIRED, b.kind)) throw new UserError('沒有這個入口'); config.set({ [b.kind]: b.kind === 'telegram' ? { chatId: null, pairCode: '' } : UNPAIRED.discord }); phones[b.kind].restart(); return { config: config.public() }; },
     'GET /api/character': async () => character.status(),
-    'POST /api/character': async (b) => character.save(b),
+    'POST /api/character': async (b) => character.do(b),
     'POST /api/copy': async () => copySettings({ config, from }),
     'GET /api/ping': async () => ({ app: 'mikachat' }),
     'POST /api/autostart': async (b) => autostart.set(!!b.on),
@@ -191,7 +191,7 @@ export function createWeb({ db, config, agent, files, recall, scheduler, reminde
       }
       if (req.method === 'GET') {
         if (p === '/') p = '/index.html';
-        if ((m = p.match(/^\/mika\/([\w-]+\.(?:webp|png))$/))) { const own = character.file(m[1]); if (own) { res.writeHead(200, { 'content-type': MIME[path.extname(own)], 'cache-control': 'no-store' }); return fs.createReadStream(own).pipe(res); } }
+        if ((m = p.match(/^\/mika\/(?:([a-z0-9]+)\/)?([\w-]+\.(?:webp|png))$/))) { const own = character.file(m[2], m[1]); if (m[1] === 'base') p = `/mika/${m[2]}`; if (own) { res.writeHead(200, { 'content-type': MIME[path.extname(own)], 'cache-control': 'no-store' }); return fs.createReadStream(own).pipe(res); } }
         if (serveFile(res, webDir, p.slice(1))) return;
       }
       json(404, { error: '找不到' });

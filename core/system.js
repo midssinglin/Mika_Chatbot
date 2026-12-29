@@ -23,9 +23,9 @@ const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export async function createSystem({ dataDir = path.join(rootDir, 'data'), from = siblingOf(rootDir) } = {}) {
   await applyRestore(dataDir); const db = openDb(path.join(dataDir, 'chat.db')), config = openConfig(dataDir);
   if (config.isNew) { try { copySettings({ config, from }); console.log('已從卜卜複製模型、個性和 API Key'); } catch { config.set({}); } copyVoice({ dataDir, from }).catch((e) => console.error('複製語音程式', e.message)); }
-  const registry = { apps: new Map() }, files = createFiles({ db, dataDir, registry }), recall = createRecall({ db, config, registry }), reminders = createReminders({ db }), studio = createStudio({ db, config, files }), scene = createScene({ db, config }), cares = createCares({ db }), character = createCharacter({ config, dataDir });
-  const agent = createAgent({ scene, cares, studio, db, config, files, recall, reminders }), voice = createVoice({ dataDir }), phones = createPhones({ config, agent, registry, db, files, reminders, voice, scene });
-  const vault = createVault({ db, config, dataDir, rootDir }), lock = createLock({ config, dataDir }), control = { background: false, quit: null }, scheduler = createScheduler({ db, config, agent, recall, vault, dataDir, phones, reminders });
+  const registry = { apps: new Map() }, files = createFiles({ db, dataDir, registry }), recall = createRecall({ db, config, registry }), reminders = createReminders({ db }), studio = createStudio({ db, config, files }), scene = createScene({ db, config }), cares = createCares({ db }), character = createCharacter({ rootDir, config, dataDir });
+  const agent = createAgent({ character, scene, cares, studio, db, config, files, recall, reminders }), voice = createVoice({ dataDir }), phones = createPhones({ config, agent, registry, db, files, reminders, voice, scene, character });
+  const vault = createVault({ db, config, dataDir, rootDir, character }), lock = createLock({ config, dataDir }), control = { background: false, quit: null }, scheduler = createScheduler({ db, config, agent, recall, vault, dataDir, phones, reminders });
   const server = createWeb({ db, config, agent, files, recall, scheduler, reminders, phones, voice, studio, scene, cares, character, control, vault, lock, rootDir, dataDir, from });
   return {
     db, config, reminders, voice, studio, scene, cares, character, vault, lock, files, recall, agent, phones, control, scheduler, server, rootDir, dataDir,

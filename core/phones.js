@@ -30,15 +30,16 @@ const HELP = () => `我在！直接跟我說話就行，也可以傳語音和照
 ・心情怎麼樣
 ・結束沉浸模式
 
+/look 換角色、換造型
 /mood 看我現在的心情
 /remind 看提醒（收到提醒後回「10 分鐘後再提醒」可以延後）
 /chats 接別段對話
 /new 開新對話
 /settings 更改設定、換模型
 /stop 停止目前的回答`;
-export const COMMANDS = [['mood', '看現在的心情'], ['remind', '看提醒'], ['chats', '接別段對話'], ['new', '開新對話'], ['settings', '更改設定'], ['model', '換模型'], ['stop', '停止目前的回答'], ['help', '可以做什麼']];
+export const COMMANDS = [['look', '換角色、換造型'], ['mood', '看現在的心情'], ['remind', '看提醒'], ['chats', '接別段對話'], ['new', '開新對話'], ['settings', '更改設定'], ['model', '換模型'], ['stop', '停止目前的回答'], ['help', '可以做什麼']];
 
-export function createPhones({ config, agent, registry, db, files, reminders, voice, scene }) {
+export function createPhones({ config, agent, registry, db, files, reminders, voice, scene, character }) {
   const tries = new Map(), remote = createRemote({ config, db, scene, agent });
   const recent = (c) => db.all(`SELECT id, title FROM threads WHERE app='home' AND channel<>'job' AND title IS NOT NULL AND (private=0 OR ?) ORDER BY updated DESC, id DESC LIMIT 8`, c.allowPrivate ? 1 : 0);
   /** from：對方帳號；reply(文字)；typing() 開始顯示輸入中並回傳停止函式；images()、voice() 需要時才下載；note：可更新的進度訊息 */
@@ -59,6 +60,7 @@ export function createPhones({ config, agent, registry, db, files, reminders, vo
     { const s = await remote(text); if (s) return reply(s); }
     if (/^\/stop\b/.test(text)) { const t = agent.current(); if (t && agent.isRunning(t.id)) { agent.stop(t.id); return; } return reply('現在沒有在跑的回答。'); }
     if (/^\/remind\b/.test(text)) return reply(reminders.list(c.allowPrivate));
+    if (character && text) { const c = character.quick(text); if (c) { await reply(c.text); const f = c.swapped && character.card(); if (f) try { await sendFile({ name: `look.${f.ext}`, mime: f.mime, data: fs.readFileSync(f.path) }); } catch (e) { console.error(`${kind} 造型圖`, e.message); } return; } }
     if (/^\/mood\b/.test(text)) { const x = scene.status(); return reply(x.on ? `現在是「${x.state}」。\n${Object.entries(x.names).map(([k, n]) => `${n} ${x.meters[k]}`).join('\n')}` : '沉浸對話沒有開。說「開啟沉浸模式」就會開始。'); }
     if (/^\/new\b/.test(text)) { agent.newThread('home', kind); return reply('好，新的一局！要我做什麼？'); }
     if (/^\/chats\b/.test(text)) { const l = recent(c); return reply(l.length ? `最近的對話，點一下就接著聊：\n\n${l.map((x, i) => `/c${x.id} ${x.title}${i ? '' : '（目前這段）'}`).join('\n')}` : '還沒有對話。'); }

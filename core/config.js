@@ -4,7 +4,7 @@ import { NAME, PERSONA } from './persona.js';
 
 const DEFAULTS = {
   owner: '', secretaryName: NAME, persona: PERSONA,
-  character: { custom: false, look: '', faces: [], ver: 0 },
+  character: { custom: false, look: '', note: '', faces: [], ver: 0 },
   stage: { layout: 'vn', background: 'room' },
   general: { provider: 'claude', model: 'claude-sonnet-5-6' },
   private: { provider: 'ollama', model: '' }, // 會用工具的本地模型
