@@ -1,0 +1,8 @@
+# 對話、設定、金鑰和自己的角色圖永遠不進 git
+data/
+*.db
+*.db-*
+.env
+node_modules/
+.DS_Store
+Thumbs.db
