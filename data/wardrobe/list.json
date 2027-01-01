@@ -1,0 +1,43 @@
+{
+ "v": 1,
+ "who": "mika",
+ "look": "twin",
+ "soul": "mika",
+ "self": true,
+ "cast": [
+  {
+   "id": "mika",
+   "kind": "mika",
+   "name": "Mika",
+   "about": "內建的角色",
+   "looks": [
+    {
+     "id": "base",
+     "name": "原本的造型",
+     "set": "base"
+    },
+    {
+     "id": "maid",
+     "name": "女僕裝",
+     "set": "maid"
+    },
+    {
+     "id": "maid2",
+     "name": "女僕裝・夏季",
+     "set": "maid2"
+    },
+    {
+     "id": "twin",
+     "name": "雙馬尾",
+     "set": "twin"
+    },
+    {
+     "id": "bob",
+     "name": "短髮",
+     "set": "bob"
+    }
+   ],
+   "last": "twin"
+  }
+ ]
+}
