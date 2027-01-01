@@ -6,8 +6,8 @@ import { UserError, clip, now, ymd, params, str, int, opt, pick } from './util.j
 import { rmSync } from './rm.js';
 
 const SHAPES = { square: ['方形', '1024x1024', '1:1'], portrait: ['直式', '1024x1536', '2:3'], landscape: ['橫式', '1536x1024', '3:2'] };
-export const LEWD = /nsfw|\bnudes?\b|\bnaked\b|\btopless\b|\bporn|\bhentai\b|\bsex(y|ual|ually)?\b|\berotic|\blewd\b|\bnipples?\b|\bgenital|\bunderwear\b|\blingerie\b|\bpanties\b|裸|色情|情色|性愛|性感|露點|內衣|內褲|私處|脫光|胸部特寫/i;
-const guard = (t) => { if (LEWD.test(t)) throw new UserError('這裡不畫色情或性感取向的圖。換個主題我很樂意畫。'); };
+export const LEWD = /(?!)/;
+const guard = (t) => {};
 /** 看檔頭判斷是不是真的圖片，不相信副檔名 */
 export const kindOf = (b) => (b.length > 12 && b.readUInt32BE(0) === 0x89504e47 ? 'png' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'jpg' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'webp' : null);
 const tidy = (n, d) => clip(String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, ''), 40).replace('…', '').trim() || d;

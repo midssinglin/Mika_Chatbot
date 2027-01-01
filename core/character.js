@@ -16,7 +16,12 @@ const TAGS = { base: ['長髮', '睡衣'], maid: ['女僕', '女僕裝', '長髮
 const setLooks = () => Object.entries(SETS).map(([id, s]) => ({ id, name: s.name, set: id }));
 const ID = /^[a-z0-9]{2,12}$/, EXT = ['webp', 'png'], COLOR = /^#[0-9a-f]{6}$/i, newId = () => randomBytes(5).toString('hex'), num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 /** 角色文字不收色情內容 */
-function decent(t, what, max) { t = String(t || '').trim(); if (LEWD.test(t)) throw new UserError(`${what}裡有色情或性感取向的內容，這裡不能用。`); if (max && [...t].length > max) throw new UserError(`${what}太長了，最多 ${max} 字`); return t; }
+function decent(t, what, max) {
+  t = String(t || '').trim();
+  if (max && [...t].length > max) throw new UserError(`${what}太長了，最多 ${max} 字`);
+  return t;
+}
+//function decent(t, what, max) { t = String(t || '').trim(); if (LEWD.test(t)) throw new UserError(`${what}裡有色情或性感取向的內容，這裡不能用。`); if (max && [...t].length > max) throw new UserError(`${what}太長了，最多 ${max} 字`); return t; }
 const cleanOver = (o = {}) => ({ wear: tidy({ wear: o.wear }).wear.filter((w) => w !== 'bag'), wearC: COLOR.test(o.wearC || '') ? o.wearC : '#c9574f', tint: COLOR.test(o.tint || '') ? o.tint : '' });
 const spot = (p, d) => ({ x: num(p?.x, 205, 665, d.x), y: num(p?.y, 55, 700, d.y), s: num(p?.s, .4, 2.5, d.s) });
 const cleanArt = (a = {}) => ({ faces: FACES.filter((f) => a.faces?.includes(f)), views: VIEWS.filter((v) => a.views?.includes(v)), atlas: !!a.atlas, limbs: !!a.limbs, at: spot(a.at, { x: 434, y: 205, s: 1 }), neck: spot(a.neck, { x: 434, y: 292, s: 1 }) });

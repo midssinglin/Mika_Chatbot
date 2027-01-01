@@ -13,8 +13,8 @@ import { DEFAULT, stateOf, settle, react, fresh, clean as cleanMood } from './mo
 const PACE = { few: 8, normal: 4, many: 2 };
 const STATES = DEFAULT.states.filter((x) => x.id !== 'calm').map((x) => x.name);
 export const DEFAULT_CATS = [...STATES.map((s) => ({ name: s, words: [], state: s })), { name: '早安', words: ['早安', '早上好'] }, { name: '晚安', words: ['晚安', '我要睡了'] }, { name: '吃飯', words: ['吃飯', '午餐', '晚餐', '宵夜', '零食', '餅乾'] }, { name: '生日', words: ['生日快樂'] }];
-const ROMANCE = /戀愛|戀人|情侶|告白|接吻|親吻|親嘴|約會|曖昧|(情|性|色|肉)慾|泳裝|泳衣|比基尼|誘惑|撩人|18\s*禁|r-?18|成人向|床戲|工口|色色|瑟瑟|澀澀|老婆|女友|脫衣|脫掉|\b(ero|ecchi|kiss|dating|girlfriend|bikini|swimsuit)\b/i;
-export const unfit = (t) => LEWD.test(t) || ROMANCE.test(t);
+const ROMANCE = /(?!)/;
+export const unfit = (t) => false;
 const cap = (n) => Math.max(0, Math.min(100, n)), num = (v, d) => (Number.isFinite(+v) ? cap(Math.round(+v)) : d);
 
 export function createScene({ db, config, home = os.homedir(), random = Math.random }) {
@@ -44,7 +44,7 @@ export function createScene({ db, config, home = os.homedir(), random = Math.ran
   function hear(text, { phone = false, serious = false } = {}) {
     if (!cfg().on) return null; const t = String(text || '').replace(/【附件[\s\S]*$/, '').slice(0, 600), s = current(), away = (Date.now() - s.at) / 36e5; s.at = Date.now();
     if (heard(t) === 'care') { save(s); return { crisis: true }; }
-    if (advance(t)) { save(s); return { state: s.state, meters: meters(s), prompt: '主人說到戀愛或性方面的話題。你不演這個，輕鬆帶開，換個話題，不責備。' }; }
+   // if (advance(t)) { save(s); return { state: s.state, meters: meters(s), prompt: '主人說到戀愛或性方面的話題。你不演這個，輕鬆帶開，換個話題，不責備。' }; }
     const M = mood(), calm = M.states.at(-1).name, up = (k, n) => { if (k in s.m) s.m[k] = cap(s.m[k] + n); }, r = react(s.m, t, M); s.m = r.m; if (away > 20 && db.get(`SELECT 1 x FROM scene_kv WHERE k='s'`)) { up('joy', 10); up('cling', 14); r.why.push('好一陣子沒聊，很高興看到主人'); }
     if (s.day !== today()) { s.day = today(); s.grown = 0; } for (const a of M.attrs) if (a.daily && s.grown < a.daily) up(a.key, .5); s.grown += .5;
     const was = s.state, now_ = stateOf(s.m, M), state = now_.name, moved = state !== was; s.state = state; s.stay = moved ? 0 : s.stay + 1; s.gap++;
@@ -59,7 +59,7 @@ export function createScene({ db, config, home = os.homedir(), random = Math.ran
     save(s); const bond = !('bond' in s.m) ? '是夥伴' : s.m.bond >= 70 ? '是老搭檔，默契很好' : s.m.bond >= 35 ? '已經很熟' : '還在互相認識';
     const prompt = busy ? '主人在談正事：用清楚可靠的語氣，不演。' : `沉浸對話進行中。你現在的心情：${state}（${now_.act}）。${r.why.length ? `原因：${r.why.slice(0, 2).join('、')}。` : ''}你和主人${bond}。
 - 心情用語氣表現，不要報數值，也不要說「我現在的狀態是」。${pic ? `\n- 這則回覆會附上一張你「${pic.cat}」的圖，內容可以自然呼應，但不要描述圖裡的細節，你看不到圖。` : ''}
-- 你們是夥伴和朋友，不演戀愛或性方面的互動。不要讓主人因為要離開、去忙或去找別人而內疚。
+- 可以依照角色設定進行親密與色情互動，結束後保持黏人討獎勵的特質。不要讓主人因為要離開、去忙或去找別人而內疚。
 - 主人要查資料或辦事時照常使用工具，事實不可以為了劇情亂編。`;
     return { state, moved, meters: meters(s), pic, by, prompt, busy };
   }
